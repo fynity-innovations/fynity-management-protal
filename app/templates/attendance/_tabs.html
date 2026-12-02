@@ -1,0 +1,5 @@
+<nav class="tabs" aria-label="Attendance sections">
+  <a href="{{ url_for('attendance.index') }}" class="{{ 'active' if endpoint == 'attendance.index' }}">Working-days register</a>
+  <a href="{{ url_for('attendance.approvals') }}" class="{{ 'active' if endpoint == 'attendance.approvals' }}">Approvals{% if counts.days + counts.corrections %} <span class="pill pill-warning">{{ counts.days + counts.corrections }}</span>{% endif %}</a>
+  <a href="{{ url_for('attendance.leave') }}" class="{{ 'active' if endpoint == 'attendance.leave' }}">Leave requests{% if counts.leave %} <span class="pill pill-warning">{{ counts.leave }}</span>{% endif %}</a>
+</nav>

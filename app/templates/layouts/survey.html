@@ -1,0 +1,12 @@
+{% extends "layouts/base.html" %}
+{% block body %}
+<div class="pub">
+  <header class="pub-hero">
+    <img class="pub-logo" src="{{ url_for('static', filename='img/fynity-logo-bright.png') }}" alt="Fynity Innovations">
+  </header>
+  <main class="pub-main">
+    {% block card %}{% endblock %}
+    <p class="pub-foot">Fynity Innovations LLP · Learning &amp; Skilling · Technology Solutions</p>
+  </main>
+</div>
+{% endblock %}

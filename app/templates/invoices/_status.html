@@ -1,0 +1,8 @@
+{% from "components/ui.html" import status %}
+{% macro inv_status(value, overdue=False) -%}
+  {% if overdue %}{{ status("overdue", "Overdue") }}
+  {% else %}{{ status({"draft": "deactivated", "issued": "upcoming", "partially_paid": "partial", "paid": "paid",
+                      "cancelled": "cancelled"}.get(value, value),
+                     {"draft": "Draft", "issued": "Issued", "partially_paid": "Partially paid", "paid": "Paid",
+                      "cancelled": "Cancelled"}.get(value, value)) }}{% endif %}
+{%- endmacro %}

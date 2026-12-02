@@ -1,0 +1,18 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Payroll {{ r.period_month.strftime("%B %Y") }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Payroll · {{ r.period_month.strftime("%B %Y") }}</h1><p>Open a payslip to adjust it, publish it to the employee, then mark it paid.</p></div>
+  <a class="btn" href="{{ url_for('payroll.index') }}">Back</a></div>
+<section class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Employee</th><th>Payslip</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net pay</th><th>Status</th></tr></thead>
+  <tbody>{% for p in rows %}
+    <tr class="{{ 'reversed' if p.status == 'void' }}"><td class="keep"><a href="{{ url_for('payroll.payslip', ps_id=p.id) }}"><strong>{{ p.full_name }}</strong></a><div class="small faint code">{{ p.employee_code }}</div></td>
+      <td class="code small">{{ p.payslip_no or "Draft" }}</td><td class="num">{{ rupees(p.gross_earnings, 2) }}</td>
+      <td class="num">{{ rupees(p.total_deductions, 2) }}</td><td class="num"><strong>{{ rupees(p.net_pay, 2) }}</strong></td>
+      <td class="keep">{{ status({"draft": "deactivated", "published": "upcoming", "paid": "paid", "void": "cancelled"}[p.status], p.status | capitalize) }}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">No payslips in this run.</td></tr>{% endfor %}
+  {% if rows %}<tr class="totals-row"><td colspan="4">Total net (excluding void)</td><td class="num">{{ rupees(rows | rejectattr("status", "equalto", "void") | sum(attribute="net_pay"), 2) }}</td><td></td></tr>{% endif %}
+  </tbody></table></div></section>
+{% endblock %}

@@ -1,0 +1,100 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import avatar %}
+{% from "components/agreement.html" import agreement_card %}
+{% block title %}My profile{% endblock %}
+{% macro row(label, value) %}<dt>{{ label }}</dt><dd>{{ value if value not in (none, "") else "—" }}</dd>{% endmacro %}
+{% macro doc_btn(key, label) %}
+  {% set f = latest.get(key) %}
+  <div class="doc-tile{{ ' is-missing' if not f }}">
+    <span class="doc-ico" aria-hidden="true">{{ "🪪" if "aadhaar" in key else ("💳" if key == "pan_card" else ("📄" if key == "resume" else "🖼️")) }}</span>
+    <div><strong>{{ label }}</strong><span class="small muted">{{ f.original_name if f else "Not uploaded" }}</span></div>
+    {% if f %}<a class="btn btn-sm" href="{{ url_for('files.download', file_id=f.id) }}" target="_blank" rel="noopener">View</a>{% endif %}
+  </div>
+{% endmacro %}
+{% block content %}
+<div class="profile-hero card">
+  <div class="card-body profile-hero-body">
+    {{ avatar(emp.full_name, my_photo_url, "avatar-xl") }}
+    <div class="profile-hero-text">
+      <h1>{{ emp.full_name }}</h1>
+      <p>{{ emp.designation or (emp.employee_type | title) }} · <span class="code">{{ emp.employee_code }}</span></p>
+      <p class="small muted">{{ emp.email }}{% if emp.phone %} · +91 {{ emp.phone }}{% endif %}</p>
+    </div>
+    <form method="post" enctype="multipart/form-data" action="{{ url_for('account.photo') }}" class="profile-photo-form">
+      {{ photo_form.hidden_tag() }}<input type="hidden" name="next" value="{{ url_for('me.profile') }}">
+      <label class="btn btn-sm">📷 {{ "Change photo" if my_photo_url else "Add photo" }}
+        {{ photo_form.photo(accept="image/png,image/jpeg,image/webp", hidden=True, **{"data-crop": "1", "data-crop-submit": "1"}) }}</label>
+    </form>
+  </div>
+</div>
+
+<div class="callout callout-info">🔒 These details are what Fynity has on file. To correct anything — address, bank, documents — please contact an administrator; only admins can update your profile.</div>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Personal</h2></div><div class="card-body"><dl class="kv">
+    {{ row("Name (as per Aadhaar)", emp.name_as_aadhaar or emp.full_name) }}
+    {{ row("Date of birth", emp.date_of_birth | dmy if emp.date_of_birth else none) }}
+    {{ row("Gender", (emp.gender or "") | humanize) }}
+    {{ row("Blood group", emp.blood_group) }}
+    {{ row("Mobile", ("+91 " ~ emp.phone) if emp.phone else none) }}
+    {{ row("Alternate mobile", ("+91 " ~ emp.alt_phone) if emp.alt_phone else none) }}
+    {{ row("Current address", emp.current_address) }}
+    {{ row("Permanent address", emp.permanent_address) }}
+  </dl></div></section>
+
+  <section class="card"><div class="card-head"><h2>Work</h2></div><div class="card-body"><dl class="kv">
+    {{ row("Role", emp.designation or (emp.employee_type | title)) }}
+    {{ row("Employment", (emp.employment_type or "") | humanize) }}
+    {{ row("Start date", emp.joining_date | dmy if emp.joining_date else none) }}
+    <dt>Expected end</dt><dd>{{ emp.expected_end_date | dmy or "—" }}{% if emp.joining_date and emp.expected_end_date %} <span class="muted">({{ duration_label(emp.joining_date, emp.expected_end_date) }})</span>{% endif %}</dd>
+    {{ row("Work location", emp.work_location) }}
+    {{ row("Previous role", emp.previous_role) }}
+    <dt>Links</dt><dd>{% for label, url in [("LinkedIn", emp.linkedin_url), ("GitHub", emp.github_url), ("Portfolio", emp.portfolio_url)] if url %}<a href="{{ url if url.startswith('http') else 'https://' ~ url }}" target="_blank" rel="noopener noreferrer">{{ label }} ↗</a>{{ " · " if not loop.last }}{% else %}—{% endfor %}</dd>
+  </dl></div></section>
+</div>
+
+<section class="card"><div class="card-head"><div><h2>Identity &amp; documents</h2><p class="small muted">Numbers are partly hidden for your safety. Open your uploaded documents below.</p></div></div>
+  <div class="card-body">
+    <dl class="kv kv-inline">
+      <dt>Aadhaar</dt><dd class="masked">{{ ("XXXX XXXX " ~ ident.aadhaar_last4) if ident and ident.aadhaar_last4 else "—" }}</dd>
+      <dt>PAN</dt><dd class="masked">{{ ident.pan_masked if ident and ident.pan_masked else "—" }}</dd>
+    </dl>
+    <div class="doc-grid">
+      {{ doc_btn("aadhaar_front", "Aadhaar — front") }}
+      {{ doc_btn("aadhaar_back", "Aadhaar — back") }}
+      {{ doc_btn("pan_card", "PAN card") }}
+      {{ doc_btn("resume", "Resume") }}
+      {{ doc_btn("photo", "Photo") }}
+    </div>
+    {% set others = docs | rejectattr("0.category", "in", ["aadhaar_front", "aadhaar_back", "pan_card", "resume", "photo", "agreement"]) | list %}
+    {% if others %}<h3 class="section-title">Other documents</h3>
+      <ul class="plain-list">{% for link, f in others %}<li><a href="{{ url_for('files.download', file_id=f.id) }}" target="_blank" rel="noopener">{{ doc_labels.get(link.category, link.category | humanize) }} — {{ f.original_name }}</a> <span class="small faint">{{ link.created_at | ist("%d %b %Y") }}</span></li>{% endfor %}</ul>{% endif %}
+  </div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Bank account</h2></div><div class="card-body"><dl class="kv">
+    {% if bank %}
+      {{ row("Bank", bank.bank_name) }}{{ row("Branch", bank.branch) }}
+      <dt>Account</dt><dd class="masked">XXXXXX{{ bank.account_last4 }}</dd>
+      {{ row("IFSC", bank.ifsc) }}{{ row("Account holder", bank.account_holder) }}
+    {% else %}<dt>Bank</dt><dd>Not on file</dd>{% endif %}
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Emergency contact</h2></div><div class="card-body"><dl class="kv">
+    {% for c in emergency %}{{ row("Name", c.name) }}{{ row("Relationship", c.relationship) }}{{ row("Mobile", ("+91 " ~ c.phone) if c.phone else none) }}
+    {% else %}<dt>Contact</dt><dd>Not on file</dd>{% endfor %}
+  </dl></div></section>
+</div>
+
+{% if education %}
+<section class="card"><div class="card-head"><h2>Education</h2></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Degree / course</th><th>Specialisation</th><th>College</th><th>Year</th><th>Score</th></tr></thead>
+    <tbody>{% for e in education %}<tr><td>{{ e.degree or "—" }}</td><td>{{ e.specialization or "—" }}</td><td>{{ e.college or e.university or "—" }}</td>
+      <td>{{ e.passing_year or "—" }}</td><td>{{ e.score or "—" }} {{ (e.score_type or "") | upper }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{{ agreement_card(agreement, agreement_eff, agreement_docs, None, agreement_expiring, admin=False) }}
+{% endblock %}

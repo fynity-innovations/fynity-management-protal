@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Payroll{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Payroll</h1><p>Set each person's salary once; every month generate drafts, adjust, publish and mark paid.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('payroll.payslips') }}">All payslips · filter &amp; download</a></div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Run payroll</h2></div><div class="card-body">
+    <form method="post" action="{{ url_for('payroll.generate') }}" class="inline-add">{{ empty.hidden_tag() }}
+      <div class="field"><label for="month">Month</label><input id="month" type="month" name="month" value="{{ this_month.strftime('%Y-%m') }}" required></div>
+      <button class="btn btn-primary" type="submit">Create draft payslips</button></form>
+    <p class="small muted">Only people with a salary set get a draft. Existing payslips for that month are left alone.</p>
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Months</h2></div><div class="table-wrap"><table class="table">
+    <thead><tr><th>Month</th><th class="num">Payslips</th><th class="num">Net</th><th class="num">Paid</th><th></th></tr></thead>
+    <tbody>{% for r in runs %}
+      <tr><td><a href="{{ url_for('payroll.run', run_id=r.id) }}"><strong>{{ r.period_month.strftime("%B %Y") }}</strong></a>
+        <div class="small muted">{% if r.drafts %}{{ r.drafts }} draft · {% endif %}{% if r.unpaid %}{{ r.unpaid }} unpaid{% endif %}</div></td>
+        <td class="num">{{ r.n }}</td><td class="num">{{ rupees(r.net) }}</td><td class="num money-in">{{ rupees(r.paid) }}</td>
+        <td class="num"><a class="btn btn-sm" href="{{ url_for('payroll.run', run_id=r.id) }}">Open</a></td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No payroll run yet.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+<section class="card"><div class="card-head"><h2>Salaries</h2></div><div class="table-wrap"><table class="table">
+  <thead><tr><th>Person</th><th>Designation</th><th>Since</th><th class="num">Monthly gross</th><th></th></tr></thead>
+  <tbody>{% for s in staff %}
+    <tr><td><strong>{{ s.full_name }}</strong><div class="small faint code">{{ s.employee_code }}</div></td><td class="small">{{ s.designation or "—" }}</td>
+      <td class="small nowrap">{{ s.effective_from | dmy or "—" }}</td><td class="num">{{ rupees(s.gross) if s.effective_from else "Not set" }}</td>
+      <td class="num"><a class="btn btn-sm {{ 'btn-primary' if not s.effective_from }}" href="{{ url_for('payroll.structure', emp_id=s.id) }}">{{ "Set salary" if not s.effective_from else "Revise" }}</a></td></tr>
+  {% else %}<tr><td colspan="5" class="empty">No active employees.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

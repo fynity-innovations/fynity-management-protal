@@ -1,0 +1,15 @@
+{% extends "layouts/public.html" %}
+{% block title %}{{ "Registration by invitation" if invite_only else "Link not valid" }}{% endblock %}
+{% block content %}
+<section class="card"><div class="card-body">
+  {% if invite_only %}
+  <h1>Registration is by invitation</h1>
+  <p class="muted">New trainers and employees join with a personal link sent by the Fynity team. Please check your email,
+    or contact the Fynity team to receive your registration link.</p>
+  {% else %}
+  <h1>This registration link isn't valid any more</h1>
+  <p class="muted">It may have expired or already been used. Please ask the Fynity team to send you a new link.</p>
+  {% endif %}
+  <p><a class="btn" href="{{ url_for('auth.login') }}">Go to sign in</a></p>
+</div></section>
+{% endblock %}

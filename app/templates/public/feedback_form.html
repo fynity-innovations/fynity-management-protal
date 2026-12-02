@@ -1,0 +1,73 @@
+{% extends "layouts/survey.html" %}
+{% block title %}{{ form.title }}{% endblock %}
+{% block card %}
+<form method="post" class="pub-form" novalidate>
+  {{ empty.hidden_tag() }}
+  <div class="pub-card pub-head-card">
+    <h1>{{ form.title }}</h1>
+    <p class="muted">{{ about }}</p>
+    {% if form.intro %}<p class="prewrap">{{ form.intro }}</p>{% endif %}
+    {% if errors %}<div class="flash flash-error" role="alert">Please answer the highlighted questions.</div>{% endif %}
+    <p class="small faint">* Required</p>
+  </div>
+
+  {% if form.identity != "anonymous" %}
+  <div class="pub-card">
+    <div class="grid grid-2">
+      <div class="field{{ ' has-error' if errors.respondent_name }}"><label for="respondent_name">Your name{{ " *" if form.identity == "required" }}</label>
+        <input id="respondent_name" name="respondent_name" value="{{ values.get('respondent_name', '') }}" maxlength="120" autocomplete="name">
+        {% if errors.respondent_name %}<div class="error">{{ errors.respondent_name }}</div>{% endif %}</div>
+      <div class="field{{ ' has-error' if errors.respondent_email }}"><label for="respondent_email">Email{{ " *" if form.identity == "required" else " (optional)" }}</label>
+        <input id="respondent_email" type="email" name="respondent_email" value="{{ values.get('respondent_email', '') }}" maxlength="254" autocomplete="email">
+        {% if errors.respondent_email %}<div class="error">{{ errors.respondent_email }}</div>{% endif %}</div>
+    </div>
+  </div>
+  {% else %}
+  <p class="small muted pub-anon">🔒 This form is anonymous — your name is not collected.</p>
+  {% endif %}
+
+  {% for q in questions %}
+  {% set key = "a-" ~ q.id %}{% set v = values.get(key, "") %}
+  <fieldset class="pub-card pub-q{{ ' has-error' if errors.get(key) }}">
+    <legend class="pub-q-label">{{ q.label }}{% if q.required %} <span class="req">*</span>{% endif %}</legend>
+    {% if q.help %}<p class="small muted">{{ q.help }}</p>{% endif %}
+
+    {% if q.kind == "rating" %}
+      <div class="star-input" role="radiogroup" aria-label="{{ q.label }}">
+        {% for n in range(5, 0, -1) %}
+          <input type="radio" id="{{ key }}-{{ n }}" name="{{ key }}" value="{{ n }}" {{ "checked" if v == n | string }}>
+          <label for="{{ key }}-{{ n }}" title="{{ n }} star{{ 's' if n > 1 }}">★</label>
+        {% endfor %}
+      </div>
+      <div class="star-scale small faint"><span>Poor</span><span>Excellent</span></div>
+    {% elif q.kind == "scale10" %}
+      <div class="scale-input">
+        {% for n in range(1, 11) %}<label class="scale-pill"><input type="radio" name="{{ key }}" value="{{ n }}" {{ "checked" if v == n | string }}><span>{{ n }}</span></label>{% endfor %}
+      </div>
+      <div class="star-scale small faint"><span>Not likely</span><span>Very likely</span></div>
+    {% elif q.kind == "yesno" %}
+      <div class="choice-pills">
+        {% for val, lab in [("yes", "Yes"), ("no", "No")] %}<label class="choice-pill"><input type="radio" name="{{ key }}" value="{{ val }}" {{ "checked" if v == val }}><span>{{ lab }}</span></label>{% endfor %}
+      </div>
+    {% elif q.kind == "choice" %}
+      <div class="choice-list">
+        {% for o in q.options %}<label class="choice-row"><input type="radio" name="{{ key }}" value="{{ o }}" {{ "checked" if v == o }}> <span>{{ o }}</span></label>{% endfor %}
+      </div>
+    {% elif q.kind == "checkboxes" %}
+      {% set picked = values.getlist(key) if values and values.getlist is defined else [] %}
+      <div class="choice-list">
+        {% for o in q.options %}<label class="choice-row"><input type="checkbox" name="{{ key }}" value="{{ o }}" {{ "checked" if o in picked }}> <span>{{ o }}</span></label>{% endfor %}
+      </div>
+    {% elif q.kind == "paragraph" %}
+      <textarea name="{{ key }}" rows="4" maxlength="4000" aria-label="{{ q.label }}" placeholder="Your answer">{{ v }}</textarea>
+    {% else %}
+      <input name="{{ key }}" value="{{ v }}" maxlength="300" aria-label="{{ q.label }}" placeholder="Your answer">
+    {% endif %}
+    {% if errors.get(key) %}<div class="error">{{ errors[key] }}</div>{% endif %}
+  </fieldset>
+  {% endfor %}
+
+  <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+  <div class="pub-actions"><button class="btn btn-primary btn-lg" type="submit">Submit feedback</button></div>
+</form>
+{% endblock %}

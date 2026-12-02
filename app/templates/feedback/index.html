@@ -1,0 +1,46 @@
+{% extends "layouts/app.html" %}
+{% from "feedback/_ui.html" import stars %}
+{% block title %}Feedback{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Feedback</h1><p>Collect feedback on trainers, workshops, programs, projects and events from students and clients — then share a summary with the trainer.</p></div>
+  <a class="btn btn-primary" href="{{ url_for('feedback.edit') }}">+ Create feedback form</a>
+</div>
+
+<section class="card"><div class="card-body">
+  <details class="filter-panel">{% include "components/_filter_summary.html" %}<form method="get" class="filters">
+    <div class="field"><label for="status">Status</label><select id="status" name="status" data-autosubmit>
+      {% for v, l in [("", "All"), ("open", "Open"), ("closed", "Closed")] %}<option value="{{ v }}" {{ "selected" if f.status == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="target">About</label><select id="target" name="target" data-autosubmit><option value="">Anything</option>
+      {% for v, l in targets.items() %}<option value="{{ v }}" {{ "selected" if f.target == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <a class="btn" href="{{ url_for('feedback.index') }}">Clear</a>
+  </form></details>
+</div></section>
+
+{% if cards %}
+<div class="fb-grid">
+  {% for c in cards %}
+  <a class="card fb-card" href="{{ url_for('feedback.results', form_id=c.form.id) }}">
+    <div class="fb-card-top">
+      <span class="pill {{ 'pill-success' if c.open else 'pill-muted' }}">{{ "Open" if c.open else "Closed" }}</span>
+      {% if c.shared %}<span class="pill pill-info">Shared with {{ c.shared }}</span>{% endif %}
+    </div>
+    <h3>{{ c.form.title }}</h3>
+    <p class="small muted">{{ c.about }}</p>
+    <div class="fb-card-stats">
+      <div><div class="fb-big">{{ c.count }}</div><div class="small muted">response{{ "s" if c.count != 1 }}</div></div>
+      <div class="fb-rating">{% if c.overall and c.overall.avg is not none %}
+        <div class="fb-big">{{ '%.1f' | format(c.overall.avg | float) }}<span class="small muted"> / {{ c.overall.top }}</span></div>{{ stars(c.overall.avg, c.overall.top if c.overall.top == 5 else 5) if c.overall.top == 5 }}
+        {% else %}<div class="small muted">No ratings yet</div>{% endif %}</div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card"><div class="card-body empty-state">
+  <h3>No feedback forms yet</h3>
+  <p class="muted">Create a form, share the link with students or clients, and watch the responses come in.</p>
+  <a class="btn btn-primary" href="{{ url_for('feedback.edit') }}">Create your first form</a>
+</div></section>
+{% endif %}
+{% endblock %}

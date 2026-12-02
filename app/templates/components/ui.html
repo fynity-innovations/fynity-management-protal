@@ -1,0 +1,47 @@
+{# Shared UI macros #}
+
+{% macro avatar(name, photo_url=None, cls="") -%}
+{%- set parts = (name or "?").split() -%}
+<span class="avatar {{ cls }}{{ ' has-photo' if photo_url }}">{% if photo_url %}<img src="{{ photo_url }}" alt="">{% else %}{{ (parts[0][0] ~ (parts[-1][0] if parts | length > 1 else "")) | upper }}{% endif %}</span>
+{%- endmacro %}
+
+{% macro field(f, help=None, autocomplete=None, autofocus=False, cls="") -%}
+{% set _help = help or f.description %}
+<div class="field{% if f.errors %} has-error{% endif %} {{ cls }}">
+  {{ f.label() }}
+  {% set _attrs = dict(kwargs) %}{% if _help %}{% set _ = _attrs.update({"aria-describedby": f.id ~ "-help"}) %}{% endif %}
+  {{ f(autocomplete=autocomplete, autofocus=autofocus, **_attrs) }}
+  {% if _help %}<div class="help" id="{{ f.id }}-help">{{ _help }}</div>{% endif %}
+  {% for e in f.errors %}<div class="error">{{ e }}</div>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro checkbox(f, help=None) -%}
+<div class="field check{% if f.errors %} has-error{% endif %}">
+  <label>{{ f() }} <span>{{ f.label.text }}</span></label>
+  {% if help or f.description %}<div class="help">{{ help or f.description }}</div>{% endif %}
+  {% for e in f.errors %}<div class="error">{{ e }}</div>{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro flashes() -%}
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}
+      <div class="flash-stack" role="status">
+        {% for cat, msg in messages %}
+          <div class="flash flash-{{ cat if cat in ('success', 'error', 'warning', 'info') else 'info' }}">{{ msg }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endwith %}
+{%- endmacro %}
+
+{% set _status_tone = {
+  "active": "success", "approved": "success", "paid": "success", "completed": "success", "received": "success",
+  "pending_setup": "warning", "pending": "warning", "partial": "warning", "on_hold": "warning", "upcoming": "info",
+  "suspended": "danger", "deactivated": "muted", "cancelled": "muted", "rejected": "danger", "overdue": "danger",
+  "admin": "info", "employee": "muted",
+} %}
+{% macro status(value, label=None) -%}
+<span class="pill pill-{{ _status_tone.get(value, 'muted') }}">{{ label or (value | humanize) }}</span>
+{%- endmacro %}

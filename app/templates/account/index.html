@@ -1,0 +1,112 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status, avatar %}
+{% block title %}My account{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>My account</h1><p>Your sign-in details, password and active sessions.</p></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Profile</h2></div>
+    <div class="card-body">
+      <div class="photo-row">
+        {{ avatar(current_user.full_name, my_photo_url, "avatar-xl") }}
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('account.photo') }}" class="inline-add">
+          {{ photo_form.hidden_tag() }}
+          <div class="field">{{ photo_form.photo.label() }}{{ photo_form.photo(accept="image/png,image/jpeg,image/webp", **{"data-crop": "1", "data-crop-submit": "1"}) }}</div>
+          <button class="btn btn-sm" type="submit">{{ "Change photo" if my_photo_url else "Upload photo" }}</button>
+        </form>
+      </div>
+      <div class="profile-card-name"><strong>{{ current_user.full_name }}</strong>
+        {% if current_user.designation %}<span>{{ current_user.designation }}</span>{% endif %}
+        <span class="profile-links">{% if current_user.linkedin_url %}<a href="{{ current_user.linkedin_url }}" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>{% endif %}
+          {% if current_user.github_url %}<a href="{{ current_user.github_url }}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>{% endif %}</span></div>
+      {% if current_user.role == "admin" %}
+      <form method="post" action="{{ url_for('account.profile') }}" class="form profile-form">{{ empty.hidden_tag() }}
+        <div class="grid grid-2">
+          <div class="field"><label for="p_name">Name</label><input id="p_name" name="full_name" value="{{ current_user.full_name }}" required maxlength="120"></div>
+          <div class="field"><label for="p_des">Designation / position</label><input id="p_des" name="designation" value="{{ current_user.designation or '' }}" maxlength="120" placeholder="e.g. Co-founder & CEO"></div>
+          <div class="field"><label for="p_li">LinkedIn</label><input id="p_li" name="linkedin_url" value="{{ current_user.linkedin_url or '' }}" maxlength="200" placeholder="linkedin.com/in/…"></div>
+          <div class="field"><label for="p_gh">GitHub</label><input id="p_gh" name="github_url" value="{{ current_user.github_url or '' }}" maxlength="200" placeholder="github.com/…"></div>
+          <div class="field"><label for="p_ph">Phone</label><input id="p_ph" name="phone" value="{{ current_user.phone or '' }}" maxlength="20"></div>
+        </div>
+        <div class="field"><label for="p_bio">About you (optional)</label><textarea id="p_bio" name="bio" rows="2" maxlength="600">{{ current_user.bio or '' }}</textarea></div>
+        <div class="form-actions"><button class="btn btn-primary btn-sm" type="submit">Save profile</button></div>
+      </form>
+      {% endif %}
+      <dl class="kv">
+        <dt>Email</dt><dd>{{ current_user.email }}</dd>
+        <dt>Role</dt><dd>{{ status(current_user.role, "Administrator" if current_user.is_admin else "Employee") }}</dd>
+        <dt>Last sign-in</dt><dd>{{ current_user.last_login_at | ist }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card" id="password">
+    <div class="card-head"><h2>Change password</h2></div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('account.change_password') }}" class="form" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.current, autocomplete="current-password") }}
+        {{ field(form.password, help="At least 10 characters, with a letter and a number.", autocomplete="new-password") }}
+        {{ field(form.confirm, autocomplete="new-password") }}
+        <div class="form-actions"><button type="submit" class="btn btn-primary">Change password</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head">
+    <h2>Active sessions</h2>
+    {% if sessions | length > 1 %}
+    <form method="post" action="{{ url_for('account.revoke_other_sessions') }}" class="inline">
+      {{ empty.hidden_tag() }}
+      <button class="btn btn-sm btn-danger" data-confirm="Sign out of all other devices?">Sign out other devices</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Device</th><th>IP</th><th>Signed in</th><th>Last active</th><th></th></tr></thead>
+      <tbody>
+      {% for s in sessions %}
+        <tr>
+          <td class="small">{{ (s.user_agent or "Unknown device")[:70] }}</td>
+          <td class="small muted">{{ s.ip }}</td>
+          <td class="small nowrap">{{ s.created_at | ist }}</td>
+          <td class="small nowrap">{{ s.last_seen_at | ist }}</td>
+          <td class="num">
+            {% if s.id == current_id %}{{ status("active", "This device") }}
+            {% else %}
+              <form method="post" action="{{ url_for('account.revoke_session', session_id=s.id) }}" class="inline">
+                {{ empty.hidden_tag() }}<button class="btn btn-sm">Sign out</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Recent sign-in attempts</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>When</th><th>Result</th><th>IP</th></tr></thead>
+      <tbody>
+      {% for h in history %}
+        <tr><td class="small nowrap">{{ h.occurred_at | ist }}</td>
+            <td>{% if h.success %}{{ status("active", "Success") }}{% else %}{{ status("rejected", "Failed") }} <span class="small muted">{{ h.failure_reason | humanize }}</span>{% endif %}</td>
+            <td class="small muted">{{ h.ip }}</td></tr>
+      {% else %}
+        <tr><td colspan="3" class="empty">No sign-ins recorded.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

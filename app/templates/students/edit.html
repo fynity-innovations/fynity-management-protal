@@ -1,0 +1,82 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ "Edit " ~ form.title if form else "New registration form" }}{% endblock %}
+{% macro fcard(i, f) %}
+{% set is_locked = f.key in locked %}
+<div class="q-card" data-q>
+  <input type="hidden" name="f-{{ i }}-key" value="{{ f.key or '' }}">
+  <input type="hidden" name="f-{{ i }}-delete" value="0" data-q-delete>
+  <div class="q-head">
+    <span class="q-num" data-q-num></span>
+    <input class="q-label" name="f-{{ i }}-label" value="{{ f.label or '' }}" placeholder="Field label" maxlength="200" aria-label="Field label">
+    <select name="f-{{ i }}-type" data-q-kind aria-label="Field type">
+      {% for k, l in types.items() %}<option value="{{ k }}" {{ "selected" if f.type == k }}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="q-options" data-q-options-wrap>
+    <textarea name="f-{{ i }}-options" rows="3" placeholder="One option per line" aria-label="Options">{{ (f.options or []) | join("\n") }}</textarea>
+  </div>
+  <div class="q-foot">
+    <label class="q-check"><input type="checkbox" name="f-{{ i }}-required" value="y" {{ "checked" if f.required }} {{ "disabled checked" if is_locked }}> Required</label>
+    {% if is_locked %}<span class="small faint">Always included — printed on the certificate</span>{% endif %}
+    <span class="q-tools">
+      <button type="button" class="icon-btn" data-q-move="up" title="Move up" aria-label="Move up">↑</button>
+      <button type="button" class="icon-btn" data-q-move="down" title="Move down" aria-label="Move down">↓</button>
+      {% if not is_locked %}<button type="button" class="icon-btn danger" data-q-remove title="Remove field" aria-label="Remove field">✕</button>{% endif %}
+    </span>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit registration form" if form else "New registration form" }}</h1>
+    <p>Every form starts with the standard student fields — add, remove, rename or reorder them for this group.</p></div>
+  <a class="btn" href="{{ url_for('students.form_detail', form_id=form.id) if form else url_for('students.index') }}">Cancel</a>
+</div>
+<form method="post" enctype="multipart/form-data" novalidate>
+  {{ empty.hidden_tag() }}
+  <div class="builder-grid">
+    <div>
+      <section class="card fb-title-card"><div class="card-body form">
+        <input class="fb-title-input" name="title" value="{{ values.title or '' }}" placeholder="Form name, e.g. Python workshop – NEC college" maxlength="200" aria-label="Form name">
+        <textarea name="intro" rows="2" placeholder="Instructions shown at the top of the form (optional)" aria-label="Instructions">{{ values.intro or '' }}</textarea>
+      </div></section>
+
+      <div data-qbuilder data-next="{{ fields | length }}">
+        <div data-q-list>{% for f in fields %}{{ fcard(loop.index0, f) }}{% endfor %}</div>
+        <template data-q-template>{{ fcard("__i__", {"type": "text", "required": True}) }}</template>
+        <button type="button" class="btn add-q" data-q-add>+ Add field</button>
+      </div>
+    </div>
+
+    <aside class="builder-side">
+      <section class="card"><div class="card-head"><h2>Group &amp; link</h2></div><div class="card-body form">
+        <div class="field"><label for="purpose">Purpose</label><select id="purpose" name="purpose">
+          {% for k, l in purposes.items() %}<option value="{{ k }}" {{ "selected" if values.purpose == k }}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="engagement_id">Linked workshop / program / event (optional)</label><select id="engagement_id" name="engagement_id">
+          <option value="">— None —</option>{% for e in engs %}<option value="{{ e.id }}" {{ "selected" if values.engagement_id == e.id }}>{{ e.code }} · {{ e.title[:50] }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="college_name">College / organisation</label><input id="college_name" name="college_name" value="{{ values.college_name or '' }}" maxlength="200" placeholder="e.g. Narasaraopeta Engineering College"></div>
+        <div class="field"><label for="logo">College logo (optional)</label>
+          {% if form and form.logo_file_id %}<div class="reg-logo-now"><img src="{{ url_for('public.reg_logo', form_id=form.id) }}" alt=""><span class="small muted">Upload a new one to replace it.</span></div>{% endif %}
+          <input id="logo" type="file" name="logo" accept="image/png,image/jpeg,image/webp">
+          <div class="help">Shown on this form and on the certificate verify page. PNG with a transparent background works best.</div></div>
+        <div class="field"><label for="closes_on">Stop accepting after (optional)</label><input id="closes_on" type="date" name="closes_on" value="{{ values.closes_on.isoformat() if values.closes_on else '' }}"></div>
+      </div></section>
+
+      <section class="card"><div class="card-head"><div><h2>Certificate details</h2><p class="small muted">Used when you approve students. Can be changed per certificate.</p></div></div>
+        <div class="card-body form">
+        <div class="field"><label for="event_name">Event name on certificate</label><input id="event_name" name="event_name" value="{{ values.event_name or '' }}" maxlength="200" placeholder="e.g. Generative AI: Building Intelligent Chatbots"></div>
+        <div class="grid grid-2">
+          <div class="field"><label for="event_start">Event from</label><input id="event_start" type="date" name="event_start" value="{{ values.event_start.isoformat() if values.event_start else '' }}"></div>
+          <div class="field"><label for="event_end">Event to</label><input id="event_end" type="date" name="event_end" value="{{ values.event_end.isoformat() if values.event_end else '' }}"></div>
+        </div>
+        <div class="field"><label for="department">Department</label><input id="department" name="department" value="{{ values.department or '' }}" maxlength="200" placeholder="e.g. Department of AIML"></div>
+        <div class="field"><label for="cert_type">Certificate type</label><select id="cert_type" name="cert_type">
+          {% for k, l in cert_types.items() %}<option value="{{ k }}" {{ "selected" if values.cert_type == k }}>{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="card-body form-actions"><button class="btn btn-primary" type="submit">{{ "Save changes" if form else "Save & get link" }}</button></div>
+      </section>
+    </aside>
+  </div>
+</form>
+{% endblock %}

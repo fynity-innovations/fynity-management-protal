@@ -1,0 +1,120 @@
+{% extends "layouts/app.html" %}
+{% block title %}Send certificates · {{ form.title }}{% endblock %}
+{% block head %}{% if counts.in_progress %}<meta http-equiv="refresh" content="6">{% endif %}{% endblock %}
+{% set label = {"not_sent": "Not sent", "queued": "Waiting", "sending": "Sending…", "sent": "Sent", "failed": "Failed"} %}
+{% set tone = {"not_sent": "muted", "queued": "warning", "sending": "warning", "sent": "success", "failed": "danger"} %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Send certificates</h1><p><a href="{{ url_for('students.form_detail', form_id=form.id) }}">{{ form.title }}</a> · each student gets a greeting, their certificate PDF and how to verify it.</p></div>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('students.design', form_id=form.id) }}">Certificate design</a>
+    <a class="btn" href="{{ url_for('students.form_detail', form_id=form.id) }}">Back</a>
+  </div>
+</div>
+
+{% if not tpl %}
+<section class="card"><div class="card-body">
+  <p>Upload the certificate design first, then come back here to send.</p>
+  <a class="btn btn-primary" href="{{ url_for('students.design', form_id=form.id) }}">Upload design</a>
+</div></section>
+{% else %}
+
+{% if backend != "smtp" %}
+<div class="flash flash-warning mb-16">Test mode: <strong>MAIL_BACKEND={{ backend }}</strong>, so emails are not really delivered. See Settings → Mail accounts.</div>
+{% endif %}
+
+<div class="grid grid-4">
+  <a class="card stat" href="{{ url_for('students.send', form_id=form.id) }}"><div class="label">Certificates issued</div><div class="value">{{ counts.total }}</div></a>
+  <a class="card stat" href="{{ url_for('students.send', form_id=form.id, show='sent') }}"><div class="label">Sent</div><div class="value money-in">{{ counts.sent }}</div></a>
+  <a class="card stat" href="{{ url_for('students.send', form_id=form.id, show='failed') }}"><div class="label">Failed</div><div class="value {{ 'money-out' if counts.failed }}">{{ counts.failed }}</div></a>
+  <a class="card stat" href="{{ url_for('students.send', form_id=form.id, show='not_sent') }}"><div class="label">Remaining (not sent)</div><div class="value {{ 'money-pending' if counts.not_sent }}">{{ counts.not_sent }}</div>
+    {% if counts.no_email %}<div class="hint">{{ counts.no_email }} without an email address</div>{% endif %}</a>
+</div>
+
+{% if counts.total %}
+<section class="card"><div class="card-body">
+  {% set t = counts.total %}
+  <div class="send-progress" aria-label="Progress">
+    <span class="s" data-pct="{{ counts.sent * 100 / t }}"></span><span class="f" data-pct="{{ counts.failed * 100 / t }}"></span><span class="q" data-pct="{{ counts.in_progress * 100 / t }}"></span>
+  </div>
+  {% if counts.in_progress %}
+    <p class="small">Sending now: <strong>{{ counts.in_progress }}</strong> still to go — this page refreshes by itself. You can leave it; sending continues.</p>
+    <div class="form-actions">
+      {% if not running %}
+      <form method="post" class="inline">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="resume">
+        <button class="btn btn-sm" title="Use this if the server restarted while sending">Resume</button></form>
+      {% endif %}
+      <form method="post" class="inline">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="cancel">
+        <button class="btn btn-sm btn-danger" data-confirm="Stop sending? Students not reached yet go back to “not sent”.">Stop</button></form>
+    </div>
+  {% endif %}
+</div></section>
+{% endif %}
+
+{% if not counts.in_progress %}
+<form method="post" class="card">
+  {{ empty.hidden_tag() }}<input type="hidden" name="action" value="queue">
+  <div class="card-head"><div><h2>Send now</h2>
+    <p class="small muted">{{ counts.remaining - counts.no_email }} student{{ "s" if (counts.remaining - counts.no_email) != 1 }} can be sent to. Send part today and the rest tomorrow — whoever is left stays in “Remaining”.</p></div></div>
+  <div class="card-body form">
+    <div class="grid grid-3">
+      <div class="field"><label for="count">How many students now?</label>
+        <input id="count" name="count" type="number" min="1" max="{{ [counts.remaining, 1] | max }}" value="{{ default_count }}" required>
+        <div class="help">In order of certificate ID.</div></div>
+      <div class="field"><label for="account_id">Send from</label>
+        <select id="account_id" name="account_id">
+          {% for u in usage %}<option value="{{ u.account.id }}" {{ 'disabled' if not u.left }}>{{ u.account.label }} — {{ u.account.from_email }} ({{ u.left }} left today)</option>
+          {% else %}<option value="">Default (.env settings)</option>{% endfor %}
+        </select>
+        <div class="help">Each account has a daily limit. Add accounts in Settings → Mail accounts.</div></div>
+      <div class="field check"><label><input type="checkbox" name="include_failed" checked> <span>Also retry failed ones</span></label></div>
+    </div>
+    <div class="field"><label for="subject">Email subject</label><input id="subject" name="subject" value="{{ subject }}" maxlength="200" required></div>
+    <div class="field"><label for="message">Email message</label>
+      <textarea id="message" name="message" rows="10" maxlength="6000" required>{{ message }}</textarea>
+      <div class="help">You can use: {% for k, v in placeholders.items() %}<code>{{ k }}</code> {{ v }}{{ ", " if not loop.last }}{% endfor %}. The certificate PDF, the ID and a “Verify certificate” button are added automatically. This text is remembered for next time.</div></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit" data-confirm="Send the certificates now?">✉ Send certificates</button></div>
+  </div>
+</form>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <div><h2>Students</h2><p class="small muted">{{ rows | length }} shown</p></div>
+    <form method="get" class="inline-add m-0">
+      <div class="field"><label class="sr-only" for="q">Search</label><input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Name, ID, email"></div>
+      <select name="show" aria-label="Status" data-autosubmit>
+        <option value="">All</option>
+        {% for v, l in [("not_sent", "Not sent"), ("queued", "Waiting / sending"), ("sent", "Sent"), ("failed", "Failed")] %}<option value="{{ v }}" {{ 'selected' if f.show == v }}>{{ l }}</option>{% endfor %}
+      </select>
+      <button class="btn btn-sm" type="submit">Search</button>
+    </form>
+  </div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Certificate ID</th><th>Student</th><th>Email</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for c, email in rows %}
+      <tr>
+        <td class="code nowrap">{{ c.cert_no }}</td>
+        <td><a class="row-title" href="{{ url_for('students.certificate', cert_id=c.id) }}">{{ c.student_name }}</a></td>
+        <td class="small">{{ email or "—" }}{% if c.email_to and c.email_to != email %}<div class="faint">sent to {{ c.email_to }}</div>{% endif %}</td>
+        <td><span class="pill pill-{{ tone[c.email_status] }}">{{ label[c.email_status] }}</span>
+          {% if c.emailed_at and c.email_status == "sent" %}<div class="small faint">{{ c.emailed_at | ist("%d-%m-%Y %I:%M %p") }}</div>{% endif %}
+          {% if c.email_error and c.email_status in ("failed", "not_sent") %}<div class="small money-out">{{ c.email_error }}</div>{% endif %}</td>
+        <td class="num nowrap">
+          <a class="btn btn-sm" href="{{ url_for('students.certificate_pdf', cert_id=c.id) }}" target="_blank" rel="noopener">PDF</a>
+          {% if email and c.email_status not in ("queued", "sending") %}
+          <form method="post" class="inline">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="one">
+            <input type="hidden" name="cert_id" value="{{ c.id }}">
+            <button class="btn btn-sm"{% if c.email_status == 'sent' %} data-confirm="Send the certificate again to {{ email }}?"{% endif %}>{{ "Resend" if c.email_status == "sent" else "Send" }}</button></form>
+          {% endif %}
+        </td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="empty">No certificates {{ "match" if f.q or f.show else "issued yet — approve registrations first" }}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

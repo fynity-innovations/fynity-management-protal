@@ -1,0 +1,55 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% set program = etype == "program" %}
+{% block title %}{{ ("Edit " ~ unit | lower) if section else ("New " ~ unit | lower) }} · {{ eng.code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit " ~ section.title if section else "New " ~ unit | lower }}</h1><p><span class="code">{{ eng.code }}</span> · {{ eng.title }}</p></div>
+  <a class="btn" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='sections') }}">Back</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.title, cls="span-2", autofocus=not section, help=("Centre name, e.g. “YTC Chintapalli” or “Araku Valley (Girls)”" if program else None)) }}
+      {{ field(form.status) }}
+      {% if program %}
+        {{ field(form.location, cls="span-2") }}
+        {{ field(form.trainer_id, help="Added to this centre's team automatically. Add others on the Team tab.") }}
+        {{ field(form.trainer_fee) }}
+      {% else %}
+        {{ field(form.branch) }}
+        {{ field(form.academic_year) }}
+        {{ field(form.trainer_id, help="Added to this section's team automatically.") }}
+        {{ field(form.trainer_fee) }}
+      {% endif %}
+    </div>
+    {% if program %}
+    <h3 class="section-title">Budget</h3>
+    <div class="grid grid-3">
+      {{ field(form.budget, help="Amount allocated to this centre by the client.") }}
+      {{ field(form.student_count, help="Fellows / students at this centre.") }}
+    </div>
+    {% else %}
+    <h3 class="section-title">Students &amp; fee</h3>
+    <div class="grid grid-3">
+      {{ field(form.student_count) }}
+      {{ field(form.per_student_cost) }}
+      {{ field(form.budget) }}
+    </div>
+    {% endif %}
+    <h3 class="section-title">Schedule</h3>
+    <div class="grid grid-3">{{ field(form.start_date, help=("A centre can start later than the program, e.g. 2 months in." if program else None)) }}{{ field(form.end_date) }}{{ field(form.delivery_mode) }}</div>
+    <div class="grid grid-2">
+      {% if not program %}{{ field(form.skill_ids, help="Hold Ctrl (Cmd on Mac) to pick several.") }}{% endif %}
+      {{ field(form.description, cls=("span-all" if program else "")) }}
+    </div>
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save {{ unit | lower }}</button></div>
+</form>
+{% if section %}
+<form method="post" action="{{ url_for(ep('section_remove'), eng_id=eng.id, section_id=section.id) }}">
+  {{ empty.hidden_tag() }}<button class="btn btn-danger" data-confirm="Remove {{ unit | lower }} {{ section.title }}? Its expenses and payments stay on the program.">Remove {{ unit | lower }}</button>
+</form>
+{% endif %}
+{% endblock %}

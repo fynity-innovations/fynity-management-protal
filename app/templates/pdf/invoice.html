@@ -1,0 +1,247 @@
+{#
+  Invoice PDF — one professional GST-style layout for every invoice:
+    header (company + invoice facts) · billed to / supply details · line-items table with GST % and GST amount
+    at the right end · totals · amount in words · bank details + authorised signatory · terms.
+
+  invoice.layout adds a little context above the table:
+    'workshop'    → workshop / section facts; one line per section (students × fee per student)
+    'instalment'  → payment breakdown (total cost, invoiced earlier, this instalment %)
+    'itemized'    → nothing extra
+
+  Context: company, bank, invoice (services/invoice_pdf.py; scripts/render_pdf_samples.py renders samples).
+#}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invoice {{ invoice.invoice_no }}</title>
+<style>
+{% include "pdf/_base.css" %}
+@page { margin: 14mm 14mm 16mm 14mm; }
+html { font-size: 9.6pt; }
+.ink { color: #1A1A3A; }
+.top { display: flex; justify-content: space-between; align-items: flex-start; padding-bottom: 8px;
+       border-bottom: 1.6pt solid #1A1A3A; }
+.top .co { max-width: 105mm; }
+.top .co .name { font-size: 12pt; font-weight: 700; margin: 6px 0 2px; color: #1A1A3A; }
+.top .co p { font-size: 8.8pt; color: #333; }
+.top .doc { text-align: right; }
+.top .doc h1 { margin: 0 0 6px; font-size: 17pt; letter-spacing: 1.5px; color: #1A1A3A; }
+.top .doc table { border-collapse: collapse; margin-left: auto; }
+.top .doc td { padding: 1.5px 0 1.5px 10px; font-size: 9pt; text-align: right; }
+.top .doc td.k { color: #555; }
+.top .doc td.v { font-weight: 700; }
+
+.boxes { display: flex; gap: 0; margin-top: 10px; border: 0.75pt solid #9aa0a6; }
+.boxes > div { flex: 1; padding: 7px 10px; }
+.boxes > div + div { border-left: 0.75pt solid #9aa0a6; }
+.cap { font-size: 7.8pt; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: #555; margin-bottom: 4px; }
+.boxes p { font-size: 9pt; }
+.boxes .party { font-weight: 700; font-size: 10pt; }
+.kv { border-collapse: collapse; }
+.kv td { padding: 1px 0; vertical-align: top; font-size: 9pt; }
+.kv td.k { color: #555; padding-right: 8px; white-space: nowrap; }
+
+.ctx { margin-top: 10px; border: 0.75pt solid #9aa0a6; }
+.ctx .cap { padding: 6px 10px 0; }
+.ctx table { width: 100%; border-collapse: collapse; }
+.ctx td { padding: 3px 10px; font-size: 9pt; }
+.ctx td.k { color: #555; width: 34%; }
+
+table.items { width: 100%; border-collapse: collapse; margin-top: 10px; }
+table.items th { background: #1A1A3A; color: #fff; font-weight: 700; font-size: 8.4pt; padding: 6px 6px;
+                 border: 0.75pt solid #1A1A3A; text-align: left; vertical-align: bottom; }
+table.items td { border: 0.75pt solid #9aa0a6; padding: 6px 6px; vertical-align: top; font-size: 9pt; }
+table.items tbody tr:nth-child(even) td { background: #f6f7f9; }
+table.items th.num, table.items td.num { text-align: right; }
+table.items td .sub { display: block; color: #555; font-size: 8.3pt; margin-top: 1px; }
+table.items tfoot td { font-weight: 700; background: #eef0f4; }
+.c-sn { width: 6%; } .c-qty { width: 9%; } .c-rate { width: 12%; } .c-tax { width: 13%; } .c-gp { width: 7%; }
+.c-gst { width: 11%; } .c-amt { width: 13%; }
+
+.after { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 8px; gap: 12px; }
+.words { flex: 1; font-size: 9pt; }
+.words .cap { margin-bottom: 2px; }
+table.totals { width: 78mm; border-collapse: collapse; }
+table.totals td { padding: 4px 8px; font-size: 9.2pt; border-bottom: 0.5pt solid #d5d8de; }
+table.totals td.num { text-align: right; }
+table.totals tr.grand td { background: #1A1A3A; color: #fff; font-weight: 700; font-size: 10.5pt; border: 0; }
+
+table.foot { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 14px; page-break-inside: avoid; }
+table.foot td.bank { width: 58%; border: 0.75pt solid #9aa0a6; padding: 8px 10px; vertical-align: top; }
+table.foot td.gap { width: 3mm; }
+table.foot td.sign { border: 0.75pt solid #9aa0a6; padding: 8px 10px; text-align: center; vertical-align: top; }
+.sign .for { font-size: 9pt; font-weight: 700; text-align: center; }
+.sign img { height: 40px; display: block; margin: 6px auto 2px; }
+.sign .space { height: 34px; }
+.sign .who { font-size: 9pt; }
+.notes { margin-top: 10px; font-size: 8.8pt; }
+.notes p + p { margin-top: 2px; }
+.footer-note { margin-top: 14px; text-align: center; font-size: 8.2pt; color: #6b7280; }
+.status-stamp { position: fixed; top: 110mm; left: 0; right: 0; text-align: center; font-size: 60pt; font-weight: 700;
+                color: rgba(200, 0, 0, .12); transform: rotate(-25deg); }
+</style>
+</head>
+<body>
+{% if invoice.status in ("draft", "cancelled") %}<div class="status-stamp">{{ invoice.status | upper }}</div>{% endif %}
+{% set d = invoice.details %}
+{% set bt = invoice.bill_to %}
+
+<div class="top">
+  <div class="co">
+    {% include "pdf/_logo.html" %}
+    <p class="name">{{ company.legal_name | upper }}</p>
+    {% for line in company.address_lines if line %}<p>{{ line }}</p>{% endfor %}
+    <p>{% for e in company.emails if e %}{{ e }}{{ " · " if not loop.last }}{% endfor %}{% if company.phone %} · {{ company.phone }}{% endif %}</p>
+    <p>{% if company.gstin %}<span class="b">GSTIN:</span> {{ company.gstin }} · {% endif %}{% if company.pan %}<span class="b">PAN:</span> {{ company.pan }}{% endif %}</p>
+  </div>
+  <div class="doc">
+    <h1>{{ "TAX INVOICE" if invoice.is_gst else "INVOICE" }}</h1>
+    <table>
+      <tr><td class="k">Invoice No.</td><td class="v">{{ invoice.invoice_no or "DRAFT" }}</td></tr>
+      <tr><td class="k">Invoice Date</td><td class="v">{{ invoice.invoice_date | dmy }}</td></tr>
+      {% if invoice.due_date %}<tr><td class="k">Due Date</td><td class="v">{{ invoice.due_date | dmy }}</td></tr>{% endif %}
+      {% if invoice.reference_no %}<tr><td class="k">PO / Ref. No.</td><td class="v">{{ invoice.reference_no }}</td></tr>{% endif %}
+      {% if invoice.place_of_supply %}<tr><td class="k">Place of Supply</td><td class="v">{{ invoice.place_of_supply }}</td></tr>{% endif %}
+    </table>
+  </div>
+</div>
+
+<div class="boxes">
+  <div>
+    <div class="cap">Billed to</div>
+    {% if bt.attention %}<p>{{ bt.attention }}</p>{% endif %}
+    <p class="party">{{ bt.name }}</p>
+    {% if bt.contact %}<p>Attn: {{ bt.contact }}</p>{% endif %}
+    {% for line in bt.address_lines %}<p>{{ line }}</p>{% endfor %}
+    {% if bt.gstin %}<p><span class="b">GSTIN:</span> {{ bt.gstin }}{% if invoice.bill_to_state %} · {{ invoice.bill_to_state }}{% endif %}</p>{% endif %}
+    {% if bt.email or bt.phone %}<p>{{ bt.email or "" }}{% if bt.email and bt.phone %} · {% endif %}{{ bt.phone or "" }}</p>{% endif %}
+  </div>
+  <div>
+    {% if invoice.layout == "workshop" %}
+      <div class="cap">Workshop</div>
+      <table class="kv">
+        <tr><td class="k">Programme</td><td><span class="b">{{ d.workshop_title or d.title }}</span>{% if d.code %} ({{ d.code }}){% endif %}</td></tr>
+        {% if d.section_name %}<tr><td class="k">Section</td><td>{{ d.section_name }}</td></tr>{% endif %}
+        {% if d.start_date %}<tr><td class="k">Duration</td><td>{{ d.start_date | dmy }}{% if d.end_date and d.end_date != d.start_date %} to {{ d.end_date | dmy }}{% endif %}{% if d.duration %} ({{ d.duration }}){% endif %}</td></tr>{% endif %}
+        {% if d.location or d.mode %}<tr><td class="k">Venue</td><td>{{ d.location or "" }}{% if d.mode %}{{ " · " if d.location }}{{ d.mode | capitalize }}{% endif %}</td></tr>{% endif %}
+        <tr><td class="k">Students</td><td>{{ d.total_students }}{% if d.sections and d.sections | length > 1 %} in {{ d.sections | length }} sections{% endif %}</td></tr>
+      </table>
+    {% elif invoice.layout == "instalment" %}
+      <div class="cap">{{ d.engagement_label }}</div>
+      <table class="kv">
+        <tr><td class="k">Name</td><td><span class="b">{{ d.engagement_title }}</span></td></tr>
+        {% if d.domain %}<tr><td class="k">Domain</td><td>{{ d.domain }}</td></tr>{% endif %}
+        <tr><td class="k">Total cost</td><td><span class="rupee">₹</span> {{ d.total_cost | inr }}</td></tr>
+      </table>
+    {% else %}
+      <div class="cap">Payment</div>
+      <table class="kv">
+        <tr><td class="k">Amount payable</td><td class="b"><span class="rupee">₹</span> {{ invoice.total_amount | inr }}</td></tr>
+        {% if invoice.due_date %}<tr><td class="k">Pay by</td><td>{{ invoice.due_date | dmy }}</td></tr>{% endif %}
+      </table>
+    {% endif %}
+  </div>
+</div>
+
+{% if invoice.layout == "instalment" and (d.previously_invoiced or d.instalment_pct) %}
+<div class="ctx">
+  <div class="cap">Payment breakdown</div>
+  <table>
+    <tr><td class="k">Total {{ d.engagement_label | lower }} cost</td><td><span class="rupee">₹</span> {{ d.total_cost | inr }}</td></tr>
+    {% for p in d.previously_invoiced or [] %}<tr><td class="k">{{ p.label }} (invoiced earlier)</td><td><span class="rupee">₹</span> {{ p.amount | inr }}</td></tr>{% endfor %}
+    <tr><td class="k b">This invoice: {{ d.instalment_label }}{% if d.instalment_pct %} ({{ d.instalment_pct }}%){% endif %}</td><td class="b"><span class="rupee">₹</span> {{ invoice.taxable_amount | inr }}</td></tr>
+  </table>
+</div>
+{% endif %}
+
+{% set is_ws = invoice.layout == "workshop" %}
+<table class="items">
+  <thead><tr>
+    <th class="c-sn">S.No</th>
+    <th>{{ "Section / Particulars" if is_ws else "Description" }}</th>
+    <th class="num c-qty">{{ "Students" if is_ws else "Qty" }}</th>
+    <th class="num c-rate">{{ "Fee / Student" if is_ws else "Rate" }} (<span class="rupee">₹</span>)</th>
+    <th class="num c-tax">Taxable Value (<span class="rupee">₹</span>)</th>
+    <th class="num c-gp">GST %</th>
+    <th class="num c-gst">GST (<span class="rupee">₹</span>)</th>
+    <th class="num c-amt">Amount (<span class="rupee">₹</span>)</th>
+  </tr></thead>
+  <tbody>
+  {% for it in invoice.line_items %}
+    {% set row = (d.sections[loop.index0] if is_ws and d.sections and loop.index0 < d.sections | length else none) %}
+    <tr>
+      <td>{{ loop.index }}</td>
+      <td>{% if row and row.name is defined %}<span class="b">{{ row.name }}</span>
+            {% set sub = [row.branch, row.year] | select | join(" · ") %}
+            <span class="sub">{% if sub %}{{ sub }}{% endif %}{% if row.start_date %}{{ " · " if sub }}{{ row.start_date | dmy }}{% if row.end_date and row.end_date != row.start_date %} to {{ row.end_date | dmy }}{% endif %}{% if row.duration %} ({{ row.duration }}){% endif %}{% endif %}</span>
+          {% else %}{{ it.description }}{% endif %}</td>
+      <td class="num">{{ it.quantity | qty }}</td>
+      <td class="num">{{ it.rate | inr }}</td>
+      <td class="num">{{ it.taxable_amount | inr }}</td>
+      <td class="num">{{ (it.tax_rate | qty) ~ "%" if it.tax_rate else "Nil" }}</td>
+      <td class="num">{{ it.tax_amount | inr }}</td>
+      <td class="num">{{ it.line_total | inr }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+  {% if invoice.line_items | length > 1 %}
+  <tfoot><tr>
+    <td></td><td>Total</td>
+    <td class="num">{{ (invoice.line_items | sum(attribute="quantity")) | qty if is_ws else "" }}</td><td></td>
+    <td class="num">{{ invoice.taxable_amount | inr }}</td><td></td>
+    <td class="num">{{ invoice.tax_total | inr }}</td>
+    <td class="num">{{ (invoice.taxable_amount + invoice.tax_total) | inr }}</td>
+  </tr></tfoot>
+  {% endif %}
+</table>
+
+<div class="after">
+  <div class="words">
+    <div class="cap">Amount in words</div>
+    <p class="b">{{ invoice.amount_in_words or (invoice.total_amount | words) }}</p>
+    {% if invoice.notes %}<div class="notes"><span class="b">Notes:</span> {{ invoice.notes }}</div>{% endif %}
+  </div>
+  <table class="totals">
+    {% if invoice.discount_amount %}
+      <tr><td>Subtotal</td><td class="num">{{ invoice.subtotal | inr }}</td></tr>
+      <tr><td>Less: Discount</td><td class="num">− {{ invoice.discount_amount | inr }}</td></tr>
+    {% endif %}
+    <tr><td>Taxable Value</td><td class="num">{{ invoice.taxable_amount | inr }}</td></tr>
+    {% if invoice.cgst_amount %}<tr><td>CGST @ {{ invoice.cgst_rate | qty }}%</td><td class="num">{{ invoice.cgst_amount | inr }}</td></tr>{% endif %}
+    {% if invoice.sgst_amount %}<tr><td>SGST @ {{ invoice.sgst_rate | qty }}%</td><td class="num">{{ invoice.sgst_amount | inr }}</td></tr>{% endif %}
+    {% if invoice.igst_amount %}<tr><td>IGST @ {{ invoice.igst_rate | qty }}%</td><td class="num">{{ invoice.igst_amount | inr }}</td></tr>{% endif %}
+    {% if not invoice.is_gst %}<tr><td>GST</td><td class="num">Nil</td></tr>{% endif %}
+    {% if invoice.round_off %}<tr><td>Round Off</td><td class="num">{{ invoice.round_off | inr }}</td></tr>{% endif %}
+    <tr class="grand"><td>Total Amount Payable</td><td class="num"><span class="rupee">₹</span> {{ invoice.total_amount | inr }}</td></tr>
+  </table>
+</div>
+
+<table class="foot"><tr>
+  <td class="bank">
+    <div class="cap">Bank details for payment</div>
+    <table class="kv">
+      <tr><td class="k">Account Name</td><td class="b">{{ bank.account_name }}</td></tr>
+      <tr><td class="k">Bank</td><td>{{ bank.bank_name }}{% if bank.branch %}, {{ bank.branch }}{% endif %}</td></tr>
+      <tr><td class="k">Account No.</td><td class="b">{{ bank.account_no }}</td></tr>
+      <tr><td class="k">IFSC</td><td class="b">{{ bank.ifsc }}</td></tr>
+      {% if bank.upi_id %}<tr><td class="k">UPI</td><td>{{ bank.upi_id }}</td></tr>{% endif %}
+    </table>
+  </td><td class="gap"></td>
+  <td class="sign">
+    <div class="for">For {{ company.legal_name }}</div>
+    {% if company.signature_url %}<img src="{{ company.signature_url }}" alt="">{% else %}<div class="space"></div>{% endif %}
+    <div class="who">
+      {% if company.signatory_name %}<div class="b">{{ company.signatory_name }}</div>{% endif %}
+      <div>Authorised Signatory{% if company.signatory_designation %} · {{ company.signatory_designation }}{% endif %}</div>
+    </div>
+  </td>
+</tr></table>
+
+<div class="notes">
+  {% if invoice.terms %}<p><span class="b">Terms &amp; conditions:</span> {{ invoice.terms }}</p>{% endif %}
+  {% if not invoice.is_gst %}<p class="muted">GST not charged on this invoice.</p>{% endif %}
+</div>
+<p class="footer-note">This is a computer-generated invoice and does not require a physical signature.</p>
+</body>
+</html>

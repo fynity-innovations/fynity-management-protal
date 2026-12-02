@@ -1,0 +1,16 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Announcements{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Announcements</h1><p>Company news for the team — shown on everyone's home page and sent as a notification.</p></div>
+  <a class="btn" href="{{ url_for('tasks.index') }}">Back</a></div>
+<div class="grid grid-2">
+  <form method="post" class="card" novalidate>{{ form.hidden_tag() }}
+    <div class="card-body form">{{ field(form.title) }}{{ field(form.body) }}{{ field(form.audience) }}</div>
+    <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Publish</button></div></form>
+  <section class="card"><div class="card-head"><h2>Published</h2></div><div class="card-body stack">
+    {% for a in rows %}<div class="announce"><strong>{{ a.title }}</strong> <span class="small muted">· {{ a.audience }}</span><div>{{ a.body }}</div>
+      <div class="small faint">{{ a.published_at | ist }} · {{ names.get(a.created_by, "") }}</div></div>
+    {% else %}<p class="muted">Nothing published yet.</p>{% endfor %}</div></section>
+</div>
+{% endblock %}

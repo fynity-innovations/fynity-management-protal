@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% block title %}Automatic emails{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" class="card">
+  {{ form.hidden_tag() }}
+  <div class="card-head">
+    <div><h2>Automatic emails</h2>
+      <p class="small muted">Turn off a category and the record is still created (task, invoice, payslip …) but no email goes out.
+        Skipped emails are listed in Mail with the reason. Sign-in links and verification codes are always sent.</p></div>
+  </div>
+  <div>
+    {% for r in rules %}
+    <div class="rule-row">
+      <div><strong>{{ r.label }}</strong><div class="small muted">{{ r.help }}</div></div>
+      <label class="switch" title="{{ 'On' if r.enabled else 'Off' }}">
+        <input type="checkbox" name="rule-{{ r.code }}" value="on" {{ 'checked' if r.enabled }} aria-label="{{ r.label }}">
+        <span class="knob"></span></label>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save</button></div>
+</form>
+{% endblock %}

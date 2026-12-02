@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% block title %}Invite to register{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Invite a trainer or employee</h1>
+  <p>Enter their name and Gmail address. They get a professional email with a personal registration link, verify their
+     email, fill in their details — and you approve, choosing their role, start date and expected end date.</p></div>
+  <a class="btn" href="{{ url_for('employees.index') }}">Back to employees</a></div>
+
+<div class="builder-grid">
+  <section class="card"><div class="card-head"><h2>Send a registration link</h2></div><div class="card-body">
+    <form method="post" class="form" novalidate>
+      {{ form.hidden_tag() }}
+      <div class="grid grid-2">{{ field(form.full_name, autocomplete="off") }}{{ field(form.email, help="Only @gmail.com addresses.") }}</div>
+      <div class="grid grid-2">{{ field(form.days, help="The link stops working after this.") }}</div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">✉ Create link &amp; send email</button></div>
+    </form>
+    {% if new_link %}
+      <div class="invite-done">
+        <strong>✓ Sent.</strong> You can also share this personal link (e.g. on WhatsApp) — it works once, for that email only:
+        <div class="share-link"><input id="inv-link" class="share-input" value="{{ new_link }}" readonly aria-label="Registration link">
+          <button type="button" class="btn btn-sm" data-copy="#inv-link">Copy</button></div>
+      </div>
+    {% endif %}
+  </div></section>
+  <aside class="builder-side">
+    <section class="card"><div class="card-body small">
+      <p><strong>How it works</strong></p>
+      <ol class="steps-list"><li>You send the invite here.</li><li>They open the email and verify their Gmail with a code.</li>
+        <li>They fill in personal, bank, education details and upload documents.</li><li>You approve under <a href="{{ url_for('employees.applications') }}">Applications</a> — they get a password set-up email.</li></ol>
+      <p class="muted">There's no public sign-up: only people you invite can register.</p>
+    </div></section>
+  </aside>
+</div>
+
+<section class="card"><div class="card-head"><h2>Invites sent</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Name</th><th>Email</th><th>Used</th><th>Expires</th><th>Sent by</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      {% set live = not r.revoked_at and r.expires_at > now and r.use_count < r.max_uses %}
+      <tr><td><strong>{{ r.full_name or "—" }}</strong></td><td class="small">{{ r.email or "Anyone with the link" }}</td>
+        <td>{{ "Registered" if r.use_count else "Not yet" }}</td><td class="small nowrap">{{ r.expires_at | ist }}</td>
+        <td class="small">{{ names.get(r.created_by, "") }}</td>
+        <td>{{ status("active", "Live") if live else status("deactivated", "Revoked" if r.revoked_at else ("Used" if r.use_count else "Expired")) }}</td>
+        <td class="num">{% if live %}<form method="post" action="{{ url_for('employees.revoke_invite', invite_id=r.id) }}" class="inline">
+          {{ empty.hidden_tag() }}<button class="btn btn-sm btn-danger" data-confirm="Revoke this link?">Revoke</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No invites yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endblock %}

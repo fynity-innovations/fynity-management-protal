@@ -1,0 +1,83 @@
+{# Small feedback UI pieces: star display, rating distribution bars, yes/no split. #}
+
+{% macro stars(avg, top=5, cls="") -%}
+{%- set n = (avg or 0) | float -%}
+<span class="stars {{ cls }}" role="img" aria-label="{{ '%.1f' | format(n) }} out of {{ top }}">
+  {%- for i in range(1, top + 1) -%}
+    <span class="star {{ 'on' if n >= i - 0.25 else ('half' if n >= i - 0.75 else '') }}">★</span>
+  {%- endfor -%}
+</span>
+{%- endmacro %}
+
+{% macro score(item) -%}
+{%- if item and item.avg is not none -%}
+  <span class="score"><strong>{{ '%.1f' | format(item.avg | float) }}</strong><span>/ {{ item.top }}</span></span>
+{%- else -%}<span class="faint">—</span>{%- endif -%}
+{%- endmacro %}
+
+{# horizontal bar rows: [(label, count)] #}
+{% macro dist(rows, total, label_suffix="") %}
+<div class="dist">
+  {% for label, n in rows %}
+    {% set p = ((n / total * 100) if total else 0) %}
+    <div class="dist-row">
+      <span class="dist-label">{{ label }}{{ label_suffix }}</span>
+      <svg class="dist-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+        <rect class="track" x="0" y="0" width="100" height="8" rx="4"/>{% if p > 0 %}<rect class="fill" x="0" y="0" width="{{ p | round(2) }}" height="8" rx="4"/>{% endif %}
+      </svg>
+      <span class="dist-n">{{ n }} <span class="faint">· {{ p | round | int }}%</span></span>
+    </div>
+  {% endfor %}
+</div>
+{% endmacro %}
+
+{# Score bar for a rating out of `top` (SVG, CSP-safe) #}
+{% macro score_bar(avg, top) -%}
+{%- set p = (((avg or 0) | float) / top * 100) | round(2) -%}
+<svg class="score-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true">
+  <rect class="track" x="0" y="0" width="100" height="8" rx="4"/>{% if p > 0 %}<rect class="fill" x="0" y="0" width="{{ p }}" height="8" rx="4"/>{% endif %}
+</svg>
+{%- endmacro %}
+
+{# The approved summary exactly as the trainer sees it (My feedback) — also the admin's live preview.
+   note_id: id of a textarea whose text is mirrored live (preview only). #}
+{% macro shared_card(title, about, stats, note=None, shared_at=None, note_id=None) %}
+{% set ov = stats.overall %}
+<article class="sfb">
+  <header class="sfb-head">
+    <div class="sfb-title">
+      <span class="sfb-eyebrow">Feedback summary</span>
+      <h3>{{ title }}</h3>
+      <p>{{ about }} · {{ stats.count }} response{{ "s" if stats.count != 1 }}{% if shared_at %} · shared {{ shared_at | ist }}{% endif %}</p>
+    </div>
+    {% if ov and ov.avg is not none %}
+    <div class="sfb-score">
+      <div class="sfb-big">{{ '%.1f' | format(ov.avg | float) }}<span>/ {{ ov.top }}</span></div>
+      {% if ov.top == 5 %}{{ stars(ov.avg) }}{% endif %}
+      <div class="sfb-score-label">Overall</div>
+    </div>
+    {% endif %}
+  </header>
+  {% if note_id or note %}
+  <div class="sfb-note{{ ' is-empty' if not note }}" {% if note_id %}data-mirror="#{{ note_id }}"{% endif %}>
+    <span class="sfb-note-ico" aria-hidden="true">💬</span>
+    <div><strong>Note from the Fynity team</strong>
+      <p class="prewrap" data-mirror-text>{{ note or "Your note will appear here." }}</p></div>
+  </div>
+  {% endif %}
+  <ul class="sfb-list">
+    {% for it in stats["items"] if not it.q.is_overall %}
+      <li>
+        <span class="sfb-q">{{ it.q.label }}</span>
+        {% if it.avg is defined %}
+          {{ score_bar(it.avg, it.top) }}
+          <span class="sfb-val">{% if it.avg is not none %}{{ '%.1f' | format(it.avg | float) }}{% else %}—{% endif %}<small>/ {{ it.top }}</small></span>
+        {% elif it.yes_pct is defined %}
+          {{ score_bar(it.yes_pct or 0, 100) }}
+          <span class="sfb-val">{{ it.yes_pct if it.yes_pct is not none else "—" }}<small>% yes</small></span>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</article>
+{% endmacro %}

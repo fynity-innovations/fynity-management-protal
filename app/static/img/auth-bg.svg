@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1400" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="g1" cx="85%" cy="8%" r="55%">
+      <stop offset="0" stop-color="#E0229C" stop-opacity=".45"/><stop offset="1" stop-color="#E0229C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g2" cx="8%" cy="92%" r="60%">
+      <stop offset="0" stop-color="#00BFFF" stop-opacity=".38"/><stop offset="1" stop-color="#00BFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="g3" cx="55%" cy="55%" r="45%">
+      <stop offset="0" stop-color="#7B2FBE" stop-opacity=".30"/><stop offset="1" stop-color="#7B2FBE" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse">
+      <path d="M48 0H0V48" fill="none" stroke="#ffffff" stroke-opacity=".045" stroke-width="1"/>
+    </pattern>
+    <linearGradient id="beam" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#00BFFF"/><stop offset=".55" stop-color="#7B2FBE"/><stop offset="1" stop-color="#E0229C"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="1400" fill="#05050F"/>
+  <rect width="1200" height="1400" fill="url(#grid)"/>
+  <rect width="1200" height="1400" fill="url(#g1)"/>
+  <rect width="1200" height="1400" fill="url(#g2)"/>
+  <rect width="1200" height="1400" fill="url(#g3)"/>
+  <!-- soft diagonal capsules echoing the Fynity mark -->
+  <g opacity=".10" fill="url(#beam)">
+    <rect x="620" y="260" width="760" height="150" rx="75" transform="rotate(-44 1000 335)"/>
+    <rect x="520" y="560" width="760" height="150" rx="75"/>
+    <rect x="300" y="830" width="760" height="150" rx="75" transform="rotate(-44 680 905)"/>
+  </g>
+  <!-- network constellation -->
+  <g stroke="#8FA4FF" stroke-opacity=".16" stroke-width="1.2" fill="none">
+    <path d="M90 240 L260 180 L420 300 L610 210 L780 330"/>
+    <path d="M260 180 L300 420 L520 470 L610 210"/>
+    <path d="M140 1080 L330 1010 L470 1150 L690 1080 L860 1190 L1080 1110"/>
+    <path d="M330 1010 L420 860 L690 1080"/>
+  </g>
+  <g fill="#BFD4FF" fill-opacity=".45">
+    <circle cx="90" cy="240" r="3"/><circle cx="260" cy="180" r="4"/><circle cx="420" cy="300" r="3"/>
+    <circle cx="610" cy="210" r="4"/><circle cx="780" cy="330" r="3"/><circle cx="300" cy="420" r="3"/>
+    <circle cx="520" cy="470" r="3"/><circle cx="140" cy="1080" r="3"/><circle cx="330" cy="1010" r="4"/>
+    <circle cx="470" cy="1150" r="3"/><circle cx="690" cy="1080" r="4"/><circle cx="860" cy="1190" r="3"/>
+    <circle cx="1080" cy="1110" r="3"/><circle cx="420" cy="860" r="3"/>
+  </g>
+</svg>

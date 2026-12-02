@@ -1,0 +1,62 @@
+{% extends "layouts/base.html" %}
+{% from "components/icons.html" import icon %}
+{% from "components/ui.html" import flashes %}
+{% block body %}
+<div class="shell role-{{ current_user.role }}">
+  <aside class="sidebar" aria-label="Main navigation">
+    <div class="brand">
+      <img class="brand-logo" src="{{ url_for('static', filename='img/fynity-logo-bright.png') }}" alt="Fynity">
+      <small class="brand-sub">Portal</small>
+    </div>
+    <nav class="nav">
+      {% for group, items in nav %}
+        <div class="nav-group">
+          <div class="nav-group-title">{{ group }}</div>
+          {% for item in items %}
+            {% if item.endpoint %}
+              {% set is_active = item.is_active(endpoint) %}
+              <a href="{{ url_for(item.endpoint) }}" class="{{ 'active' if is_active }}" {% if is_active %}aria-current="page"{% endif %}>
+                {{ icon(item.icon) }}<span>{{ item.label }}</span>
+              </a>
+            {% else %}
+              <span class="nav-soon" title="Arrives in build step {{ item.step }}">
+                {{ icon(item.icon) }}<span>{{ item.label }}</span><span class="badge-step">Step {{ item.step }}</span>
+              </span>
+            {% endif %}
+          {% endfor %}
+        </div>
+      {% endfor %}
+    </nav>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <button class="btn btn-sm menu-btn" type="button" data-toggle-sidebar aria-label="Open menu">{{ icon("menu") }}</button>
+      <div class="spacer"></div>
+      <a class="bell" href="{{ url_for('notifications.index') }}" aria-label="Notifications{% if unread_notifications %} ({{ unread_notifications }} unread){% endif %}">
+        {{ icon("bell") }}{% if unread_notifications %}<span class="bell-count">{{ unread_notifications if unread_notifications < 100 else "99+" }}</span>{% endif %}
+      </a>
+      <div class="user-menu">
+        <button type="button" data-dropdown="user-dropdown" aria-haspopup="true" aria-expanded="false">
+          {% if my_photo_url %}<span class="avatar has-photo"><img src="{{ my_photo_url }}" alt=""></span>{% else %}<span class="avatar">{{ current_user.initials }}</span>{% endif %}
+          <span class="who">{{ current_user.full_name }}<small>{{ current_user.designation or ("Founder · Admin" if current_user.is_admin else "Trainer / Employee") }}</small></span>
+        </button>
+        <div class="dropdown" id="user-dropdown" role="menu">
+          {% if not current_user.is_admin %}<a href="{{ url_for('me.profile') }}" role="menuitem">My profile &amp; photo</a>{% endif %}
+          <a href="{{ url_for('account.index') }}" role="menuitem">My account{{ " & photo" if current_user.is_admin }}</a>
+          <hr>
+          <form method="post" action="{{ url_for('auth.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" role="menuitem">Sign out</button>
+          </form>
+        </div>
+      </div>
+    </header>
+
+    <main class="content" id="content">
+      {{ flashes() }}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+{% endblock %}

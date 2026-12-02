@@ -1,0 +1,8 @@
+{#- Filter icon button for a collapsible filter panel: <details class="filter-panel">{% include this %}<form ...></details>.
+    Shows how many filters are applied right now. -#}
+{%- set _f = namespace(n=0) -%}
+{%- for k, v in request.args.items() if v and k not in ("page", "tab", "next", "revealed", "month") -%}{%- set _f.n = _f.n + 1 -%}{%- endfor -%}
+<summary class="filter-btn{{ ' is-active' if _f.n }}" title="Filters" aria-label="Filters{{ (' (' ~ _f.n ~ ' applied)') if _f.n }}">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>
+  {%- if _f.n %}<span class="filter-count">{{ _f.n }}</span>{% endif -%}
+</summary>

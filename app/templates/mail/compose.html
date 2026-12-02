@@ -1,0 +1,61 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% from "components/mail_history.html" import mail_list %}
+{% block title %}Send email{% endblock %}
+{% block content %}
+{% set emp = ctx.employee %}
+<div class="page-head">
+  <div><h1>Send email</h1>
+    <p>{% if ctx.invoice %}Invoice <span class="code">{{ ctx.invoice.invoice_no or "draft" }}</span> · {{ ctx.invoice.bill_to_name }}
+       {% elif ctx.payslip %}Payslip {{ ctx.payslip.period_start.strftime("%B %Y") }} · {{ emp.full_name }}
+       {% elif emp %}{{ emp.full_name }} · <span class="code">{{ emp.employee_code }}</span>
+       {% elif ctx.engagement %}{{ ctx.engagement.code }} · {{ ctx.engagement.title }}
+       {% elif ctx.client %}{{ ctx.client.name }}{% endif %}</p></div>
+  <a class="btn" href="{{ back }}">{{ "Skip for now" if ctx.invoice else "Cancel" }}</a>
+</div>
+
+{% if emp and not ctx.payslip %}
+<nav class="seg-tabs" aria-label="Type of email">
+  {% for k, label in employee_kinds %}
+    <a href="{{ url_for('mail.compose', employee_id=emp.id, kind=k, next=back) }}" class="{{ 'active' if kind == k }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+{% endif %}
+
+<div class="compose-grid">
+  <form method="post" enctype="multipart/form-data" class="card" novalidate>
+    {{ form.hidden_tag() }}<input type="hidden" name="kind" value="{{ kind }}">
+    <div class="card-body form">
+      <div class="grid grid-2">{{ field(form.to, autocomplete="email") }}{{ field(form.cc) }}</div>
+      {{ field(form.subject) }}
+      {{ field(form.message, cls="compose-message") }}
+      {% if main %}
+        <div class="attach-chip"><span class="attach-ico">📎</span>
+          <label><input type="checkbox" name="attach_main" value="y" {{ "checked" if form.attach_main.data }}> {{ main[0] }}</label></div>
+      {% endif %}
+      {{ field(form.files) }}
+      {{ checkbox(form.request_ack, help="Adds an “Acknowledge receipt” button. You'll see here when they click it.") }}
+    </div>
+    <div class="card-body form-actions">
+      <button class="btn btn-primary" type="submit">Send email</button>
+      <a class="btn" href="{{ back }}">{{ "Skip for now" if ctx.invoice else "Cancel" }}</a>
+    </div>
+  </form>
+
+  <aside class="compose-side">
+    <section class="card mail-preview">
+      <div class="mail-preview-head"><img src="{{ url_for('static', filename='img/fynity-logo-bright.png') }}" alt="Fynity Innovations"><span>{{ form.kind.choices | selectattr(0, "equalto", kind) | map(attribute=1) | first }}</span></div>
+      <div class="mail-preview-bar"></div>
+      <div class="card-body small">
+        <p class="muted">The email goes out in this branded layout with your message, a summary box
+          {%- if ctx.invoice %} (invoice no., dates and amount payable){% elif ctx.payslip %} (pay period and payslip no. — no salary figures in the email body){% elif emp %} (employee ID, role and start date){% endif %},
+          the attachments and Fynity's contact details in the footer.</p>
+        <p class="muted">Replies come back to the company email set in Settings.</p>
+      </div>
+    </section>
+    {% if history %}
+    <section class="card"><div class="card-head"><h2>Recent emails</h2></div>{{ mail_list(history) }}</section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}{{ "Edit " ~ client.name if client else "New client" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit " ~ client.name if client else "New client" }}</h1>
+    <p>{% if client %}<span class="code">{{ client.client_code }}</span>{% else %}A client code is assigned automatically.{% endif %}</p></div>
+  <a class="btn" href="{{ url_for('clients.detail', client_id=client.id) if client else url_for('clients.index') }}">Cancel</a>
+</div>
+
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    {% with link_endpoint="clients.detail", link_arg="client_id" %}{% include "clients/_dupes.html" %}{% endwith %}
+    <div class="grid grid-3">
+      {{ field(form.name, cls="span-2", autofocus=not client) }}
+      {{ field(form.org_type) }}
+      {{ field(form.email) }}
+      {{ field(form.phone) }}
+      {{ field(form.alt_phone) }}
+      {{ field(form.website) }}
+    </div>
+    <h3 class="section-title">Address</h3>
+    <div class="grid grid-3">
+      {{ field(form.address_line1, cls="span-2") }}
+      {{ field(form.address_line2) }}
+      {{ field(form.city) }}
+      {{ field(form.state_code) }}
+      {{ field(form.pincode) }}
+    </div>
+    <h3 class="section-title">Tax</h3>
+    <div class="grid grid-3">
+      {{ field(form.gstin) }}
+      {{ field(form.pan) }}
+    </div>
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions">
+    <button type="submit" class="btn btn-primary">{{ "Save changes" if client else "Create client" }}</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "feedback/_ui.html" import shared_card %}
+{% block title %}My feedback{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My feedback</h1>
+  <p>Summaries of feedback about your work, reviewed and shared by the Fynity team. Individual answers stay private.</p></div></div>
+
+{% if items %}
+<div class="my-fb-grid">
+  {% for it in items %}{{ shared_card(it.form.title, it.about, it.stats, it.share.note, it.share.created_at) }}{% endfor %}
+</div>
+{% else %}
+<section class="card"><div class="card-body empty-state">
+  <div class="empty-ico" aria-hidden="true">⭐</div>
+  <h3>No feedback shared yet</h3>
+  <p class="muted">When students or clients give feedback about your sessions and the team reviews it, the summary appears here.</p>
+</div></section>
+{% endif %}
+{% endblock %}

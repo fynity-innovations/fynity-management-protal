@@ -1,0 +1,14 @@
+{% extends "layouts/base.html" %}
+{% from "components/ui.html" import flashes %}
+{% block body %}
+<div class="public">
+  <header class="public-head">
+    <a href="{{ url_for('auth.login') }}"><img class="brand-logo" src="{{ url_for('static', filename='img/fynity-logo-bright.png') }}" alt="Fynity Innovations"></a>
+    <span>Trainer &amp; employee registration</span>
+  </header>
+  <main class="public-body">
+    {{ flashes() }}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status, avatar %}
+{% from "employees/_pay_summary.html" import pay_cards %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<div class="welcome welcome-row">
+  {{ avatar(current_user.full_name, my_photo_url, "avatar-xl") }}
+  <div><h1>Welcome, {{ current_user.full_name.split()[0] }} 👋</h1>
+  <p>{% if emp %}{{ emp.employee_code }} · {{ emp.designation or (emp.employee_type | capitalize) }}{% else %}Your workspace{% endif %}</p></div>
+</div>
+{% if not emp %}
+  <section class="card"><div class="empty">Your employee profile isn't linked yet. Please contact an administrator.</div></section>
+{% else %}
+<div class="grid grid-4">
+  <a class="card stat" href="{{ url_for('me.attendance') }}"><div class="label">Working days this month</div><div class="value">{{ days_month.approved_days | qty }}</div>
+    <div class="stat-sub"><span>{{ days_month.pending }} waiting approval</span></div></a>
+  <a class="card stat" href="{{ url_for('me.attendance') }}"><div class="label">Total working days</div><div class="value">{{ days_all.approved_days | qty }}</div>
+    <div class="stat-sub"><span>since {{ emp.joining_date | dmy }}</span></div></a>
+  <a class="card stat" href="{{ url_for('me.work_details') }}"><div class="label">Assignments</div><div class="value">{{ assignments | length }}</div></a>
+  <a class="card stat" href="{{ url_for('me.tasks') }}"><div class="label">Open tasks</div><div class="value">{{ open_tasks }}</div></a>
+</div>
+{% if announcements %}
+<section class="card"><div class="card-head"><h2>📣 Announcements</h2></div><div class="card-body stack">
+  {% for a in announcements %}<div class="announce"><strong>{{ a.title }}</strong><div>{{ a.body }}</div><div class="small faint">{{ a.published_at | ist }}</div></div>{% endfor %}
+</div></section>
+{% endif %}
+
+{{ pay_cards(pay) }}
+
+<section class="card" id="assignments">
+  <div class="card-head"><h2>My assignments</h2><a class="btn btn-sm" href="{{ url_for('me.work_details') }}">Full details</a></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>What</th><th>Client</th><th>My role</th><th>When</th><th>Where</th><th>Status</th></tr></thead>
+    <tbody>{% for a in assignments %}
+      <tr><td><strong>{{ a.title }}</strong><div class="small faint">{{ a.type | capitalize }} · {{ a.code }}{% if a.section_title %} · {{ a.section_title }}{% if a.student_count %} ({{ a.student_count }} students){% endif %}{% endif %}</div></td>
+        <td class="small">{{ a.client_name or "—" }}</td><td>{{ a.role | humanize }}</td>
+        <td class="small nowrap">{{ a.start_date | dmy or "—" }}{% if a.end_date %}<div class="muted">to {{ a.end_date | dmy }}</div>{% endif %}</td>
+        <td class="small">{{ (a.delivery_mode or "") | capitalize }} {{ a.location or "" }}</td><td>{{ status(a.status) }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No assignments yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

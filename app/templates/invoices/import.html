@@ -1,0 +1,69 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Import old invoices{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Import invoices issued before the portal</h1>
+    <p>Keeps the original numbers and moves the numbering forward so new invoices never clash.</p></div>
+  <a class="btn" href="{{ url_for('invoices.index') }}">Back to invoices</a>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>1 · Prepare a CSV</h2></div>
+    <div class="card-body">
+      <p>Save your list from Excel as <strong>CSV</strong> with these column headings:</p>
+      <table class="table">
+        <thead><tr><th>Column</th><th>Example</th><th></th></tr></thead>
+        <tbody>
+          <tr><td class="code">invoice_no</td><td class="code">FYNWS251128002</td><td>{{ status("upcoming", "required") }}</td></tr>
+          <tr><td class="code">invoice_date</td><td class="code">02-04-2026</td><td>{{ status("upcoming", "required") }}</td></tr>
+          <tr><td class="code">client_name</td><td>Eswar College Of Engineering</td><td>{{ status("upcoming", "required") }}</td></tr>
+          <tr><td class="code">amount</td><td class="code">19200</td><td>{{ status("upcoming", "required") }}</td></tr>
+          <tr><td class="code">amount_received</td><td class="code">19200</td><td class="small muted">optional</td></tr>
+          <tr><td class="code">due_date</td><td class="code">17-04-2026</td><td class="small muted">optional</td></tr>
+          <tr><td class="code">description</td><td>Generative AI workshop</td><td class="small muted">optional</td></tr>
+        </tbody>
+      </table>
+      <p class="small muted">Money already received is recorded on the invoice but <strong>not</strong> added to the ledger —
+        it's already part of each bank account's opening balance.</p>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>2 · Upload and check</h2></div>
+    <div class="card-body">
+      {% if error %}<div class="flash flash-error">{{ error }}</div>{% endif %}
+      <form method="post" enctype="multipart/form-data" class="form">
+        {{ form.hidden_tag() }}
+        {{ field(form.file) }}
+        {% if rows and not rows | selectattr("errors") | list %}
+          {{ checkbox(form.confirm) }}
+          <p class="small muted">Choose the same file again and tick the box to import.</p>
+        {% endif %}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">{{ "Import" if rows and not rows | selectattr("errors") | list else "Preview" }}</button></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+{% if rows %}
+{% set bad = rows | selectattr("errors") | list %}
+<section class="card">
+  <div class="card-head"><h2>Preview · {{ rows | length }} invoice{{ "s" if rows | length != 1 }}</h2>
+    {% if bad %}{{ status("rejected", bad | length ~ " row(s) need fixing") }}{% else %}{{ status("active", "Ready to import") }}{% endif %}</div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Row</th><th>Number</th><th>Date</th><th>Client</th><th class="num">Amount</th><th class="num">Received</th><th>Check</th></tr></thead>
+    <tbody>
+    {% for r in rows %}
+      <tr><td>{{ r.line }}</td><td class="code">{{ r.invoice_no }}</td><td class="nowrap">{{ r.invoice_date | dmy }}</td>
+        <td>{{ r.client_name }}<div class="small muted">{{ r.client_note }}</div></td>
+        <td class="num">{{ rupees(r.amount, 2) if r.amount else "—" }}</td><td class="num">{{ rupees(r.received, 2) }}</td>
+        <td>{% if r.errors %}<span class="small money-out">{{ r.errors | join("; ") }}</span>{% else %}{{ status("active", "OK") }}{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

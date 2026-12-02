@@ -1,0 +1,20 @@
+{% extends "layouts/public.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block content %}
+<div class="steps"><span class="done">1 · Email ✓</span><span class="on">2 · Verify</span><span>3 · Your details</span><span>4 · Approval</span></div>
+<section class="card"><div class="card-body form">
+  <h1>Check your inbox</h1>
+  <p class="muted">Enter the 6-digit code we sent to <strong>{{ email }}</strong>. It expires in 10 minutes.</p>
+  <form method="post" class="form" novalidate>
+    {{ form.hidden_tag() }}
+    <div class="field{% if form.code.errors %} has-error{% endif %}">
+      {{ form.code.label() }}
+      {{ form.code(class_="otp-input", inputmode="numeric", autocomplete="one-time-code", maxlength=6, autofocus=true) }}
+    </div>
+    <div class="form-actions">
+      <button class="btn" type="submit" name="resend" value="1" formnovalidate>Send a new code</button>
+      <button class="btn btn-primary" type="submit">Verify</button>
+    </div>
+  </form>
+</div></section>
+{% endblock %}

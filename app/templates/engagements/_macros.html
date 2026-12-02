@@ -1,0 +1,22 @@
+{% from "components/ui.html" import status %}
+
+{% set STATUS_LABELS = {"draft": "Draft", "upcoming": "Upcoming", "active": "Active", "on_hold": "On hold",
+                        "completed": "Completed", "cancelled": "Cancelled"} %}
+
+{% macro eng_status(value) -%}{{ status(value, STATUS_LABELS.get(value)) }}{%- endmacro %}
+
+{% macro pay_status(value) -%}
+  {{ status({"received": "paid", "partial": "partial", "overdue": "overdue", "cancelled": "cancelled"}.get(value, "pending"),
+            {"received": "Received", "partial": "Partially received", "overdue": "Overdue", "cancelled": "Cancelled"}.get(value, "Pending")) }}
+{%- endmacro %}
+
+{% macro rupees(v, d=0) -%}<span class="nowrap">₹ {{ v | inr(d) }}</span>{%- endmacro %}
+
+{% macro type_switch(etype) -%}
+  {% if etype in ("program", "event") %}
+  <div class="subnav">
+    <a class="btn btn-sm {{ 'btn-primary' if etype == 'program' }}" href="{{ url_for('programs.index') }}">Programs</a>
+    <a class="btn btn-sm {{ 'btn-primary' if etype == 'event' }}" href="{{ url_for('events.index') }}">Events</a>
+  </div>
+  {% endif %}
+{%- endmacro %}

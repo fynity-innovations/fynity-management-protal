@@ -1,0 +1,28 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import avatar %}
+{% block title %}{{ ev.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ ev.title }}</h1>
+    <p>{{ ev.starts_at | ist }}{% if ev.ends_at %} – {{ ev.ends_at | ist }}{% endif %}{% if organizer %} · organised by {{ organizer.full_name }}{% endif %}</p></div>
+  <div class="filters">
+    {% if ev.meeting_url %}<a class="btn btn-primary" href="{{ ev.meeting_url }}" target="_blank" rel="noopener noreferrer">Join meeting ↗</a>{% endif %}
+    <a class="btn" href="{{ url_for('calendar.index', month=ev.starts_at.strftime('%Y-%m')) }}">Calendar</a>
+  </div>
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body">
+    <dl class="kv">
+      {% if eng %}<dt>About</dt><dd><a href="{{ url_for(eng_ep[eng.type] ~ '.detail', eng_id=eng.id) }}">{{ eng.code }} · {{ eng.title }}</a></dd>{% endif %}
+      <dt>Link</dt><dd>{% if ev.meeting_url %}<a href="{{ ev.meeting_url }}" target="_blank" rel="noopener noreferrer">{{ ev.meeting_url }}</a>{% else %}—{% endif %}</dd>
+      <dt>Location</dt><dd>{{ ev.location or "—" }}</dd>
+    </dl>
+    {% if ev.notes %}<h3 class="section-title">Description</h3><p class="prewrap">{{ ev.notes }}</p>{% endif %}
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Invited</h2><span class="pill pill-info">{{ people | length }}</span></div>
+    {% if people %}<ul class="shared-people">{% for u in people %}
+      <li>{{ avatar(u.full_name) }}<span class="pp-text"><strong>{{ u.full_name }}</strong><span>{{ u.email }}</span></span></li>{% endfor %}</ul>
+    {% else %}<div class="card-body"><p class="muted small">Nobody else was invited.</p></div>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{# Two-series bar chart in inline SVG (attributes only — no inline styles, CSP-safe).
+   data: [(label, a, b, a_ratio, b_ratio)]  where ratios are 0..1 of the largest value. #}
+{% macro bars(data, label_a, label_b, height=180) -%}
+{% set n = data | length %}
+{% set slot = 100.0 / (n if n else 1) %}
+<figure class="chart">
+  <svg viewBox="0 0 100 {{ height // 2 }}" preserveAspectRatio="none" role="img" aria-label="{{ label_a }} vs {{ label_b }}">
+    <defs>
+      <linearGradient id="gA" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#00BFFF"/><stop offset="1" stop-color="#7B2FBE"/></linearGradient>
+      <linearGradient id="gB" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#E0229C"/><stop offset="1" stop-color="#FF6B9D"/></linearGradient>
+    </defs>
+    {% set h = height // 2 - 2 %}
+    {% for lbl, a, b, ra, rb in data %}
+      {% set x = loop.index0 * slot %}
+      <rect x="{{ x + slot * 0.18 }}" y="{{ h - ra * h + 1 }}" width="{{ slot * 0.30 }}" height="{{ ra * h }}" rx="0.8" fill="url(#gA)"><title>{{ lbl }} · {{ label_a }}: ₹{{ a | inr(0) }}</title></rect>
+      <rect x="{{ x + slot * 0.52 }}" y="{{ h - rb * h + 1 }}" width="{{ slot * 0.30 }}" height="{{ rb * h }}" rx="0.8" fill="url(#gB)"><title>{{ lbl }} · {{ label_b }}: ₹{{ b | inr(0) }}</title></rect>
+    {% endfor %}
+  </svg>
+  <div class="chart-x">{% for lbl, a, b, ra, rb in data %}<span>{{ lbl }}</span>{% endfor %}</div>
+  <figcaption class="chart-legend"><span class="sw sw-a"></span>{{ label_a }} <span class="sw sw-b"></span>{{ label_b }}</figcaption>
+</figure>
+{%- endmacro %}

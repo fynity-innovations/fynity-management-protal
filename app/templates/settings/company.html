@@ -1,0 +1,57 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Company settings{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <h3 class="section-title">Legal details</h3>
+    <div class="grid grid-3">
+      {{ field(form.legal_name, cls="span-2") }}
+      {{ field(form.display_name) }}
+      {{ field(form.pan) }}
+      {{ field(form.gstin, help="Leave blank if not GST-registered.") }}
+      {{ field(form.llpin) }}
+    </div>
+
+    <h3 class="section-title">Registered address</h3>
+    <div class="grid grid-3">
+      {{ field(form.address_line1, cls="span-2") }}
+      {{ field(form.address_line2) }}
+      {{ field(form.city) }}
+      {{ field(form.state_code) }}
+      {{ field(form.pincode) }}
+    </div>
+
+    <h3 class="section-title">Contact</h3>
+    <div class="grid grid-3">
+      {{ field(form.email) }}
+      {{ field(form.secondary_email) }}
+      {{ field(form.accounts_email) }}
+      {{ field(form.phone) }}
+      {{ field(form.website) }}
+    </div>
+
+    <h3 class="section-title">Documents</h3>
+    <div class="grid grid-3">
+      {{ field(form.signatory_name) }}
+      {{ field(form.signatory_designation) }}
+      {{ field(form.fy_start_month) }}
+      <div class="span-2">
+        {% if logo_url %}<div class="preview"><img src="{{ logo_url }}" alt="Current logo"><span class="small muted">Current logo</span></div>{% endif %}
+        {{ field(form.logo, help="Shown on invoices, payslips and bills.") }}
+      </div>
+      <div>
+        {% if signature_url %}<div class="preview"><img src="{{ signature_url }}" alt="Current signature"></div>{% endif %}
+        {{ field(form.signature) }}
+      </div>
+      {{ field(form.invoice_terms, cls="span-2") }}
+      {{ field(form.invoice_footer) }}
+    </div>
+  </div>
+  <div class="card-body form-actions">
+    <button type="submit" class="btn btn-primary">Save company details</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,79 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% set ENG_EP = {"project": "projects", "workshop": "workshops", "program": "programs", "event": "events"} %}
+{% block title %}{{ t.txn_no }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ t.description }}</h1>
+    <p><span class="code">{{ t.txn_no }}</span> ·
+      <strong class="{{ 'money-in' if t.direction == 'credit' else 'money-out' }}">{{ "+" if t.direction == "credit" else "−" }} {{ rupees(t.amount, 2) }}</strong>
+      · {{ status("active", "Posted") if t.status == "posted" else status("deactivated", "Reversed") }}</p></div>
+  <a class="btn" href="{{ url_for('finance.index') }}">Back to transactions</a>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Entry</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Date</dt><dd>{{ t.txn_date | dmy }}</dd>
+        <dt>Account</dt><dd>{{ info.bank_name }}</dd>
+        <dt>Category</dt><dd>{{ info.category_name }}</dd>
+        <dt>Source</dt><dd>{{ t.source_type | humanize }}</dd>
+        {% if info.eng_code %}<dt>Linked to</dt><dd><a href="{{ url_for(ENG_EP[info.eng_type] ~ '.detail', eng_id=t.engagement_id) }}">{{ info.eng_code }}</a> · {{ info.eng_title }}</dd>{% endif %}
+        {% if info.client_name %}<dt>Client</dt><dd>{{ info.client_name }}</dd>{% endif %}
+        {% if t.counterparty_name %}<dt>Paid by / to</dt><dd>{{ t.counterparty_name }}</dd>{% endif %}
+        <dt>Method · reference</dt><dd>{{ t.payment_method or "—" }}{% if t.reference_no %} · <span class="code">{{ t.reference_no }}</span>{% endif %}</dd>
+        {% if t.proof_file_id %}<dt>Proof</dt><dd><a href="{{ url_for('files.download', file_id=t.proof_file_id) }}" target="_blank" rel="noopener">Open</a></dd>{% endif %}
+        {% if info.reversal_no %}<dt>Reversed by</dt><dd><a href="{{ url_for('finance.detail', txn_id=info.reversal_id) }}">{{ info.reversal_no }}</a></dd>{% endif %}
+        {% if info.original_no %}<dt>Reverses</dt><dd><a href="{{ url_for('finance.detail', txn_id=t.reversal_of_id) }}">{{ info.original_no }}</a> — {{ t.reversal_reason }}</dd>{% endif %}
+        <dt>Recorded</dt><dd class="small muted">{{ t.created_at | ist }} by {{ user_names.get(t.created_by, "System") }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card">
+    {% if t.source_type != "reversal" %}
+    <div class="card-head"><h2>Correct details</h2></div>
+    <div class="card-body">
+      <p class="small muted">Amount, date, direction and account can't be edited — reverse the entry and post a new one instead.</p>
+      <form method="post" class="form" novalidate>
+        {{ form.hidden_tag() }}
+        {{ field(form.description) }}
+        <div class="grid grid-2">{{ field(form.category_id) }}{{ field(form.payment_method) }}
+          {{ field(form.reference_no) }}{{ field(form.counterparty_name) }}</div>
+        {{ field(form.reason) }}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
+      </form>
+    </div>
+    {% endif %}
+    {% if t.status == "posted" and t.source_type not in ("reversal", "receipt") %}
+    <div class="card-body">
+      <h3 class="section-title">Reverse this entry</h3>
+      <form method="post" action="{{ url_for('finance.reverse', txn_id=t.id) }}" class="form">
+        {{ reverse_form.hidden_tag() }}
+        {{ field(reverse_form.reason) }}
+        <div class="form-actions"><button class="btn btn-danger" data-confirm="Post a reversal for {{ t.txn_no }}?">Reverse</button></div>
+      </form>
+    </div>
+    {% elif t.source_type == "receipt" and t.status == "posted" %}
+    <div class="card-body"><p class="small muted">This entry came from a client payment. Reverse it from the payment's project or workshop page.</p></div>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>History</h2></div>
+  <div class="card-body">
+    <ul class="timeline">
+      {% for log in history %}
+        <li>{{ log.actor_name or "System" }} · {{ log.action | humanize | lower }} <span class="small faint">{{ log.occurred_at | ist }}</span>
+          {% if log.reason %}<div class="small">Reason: {{ log.reason }}</div>{% endif %}
+          {% if log.action == "update" %}<pre class="json">{% for k, v in (log.new_values or {}).items() %}{{ k }}: {{ (log.old_values or {}).get(k, "—") }} → {{ v }}
+{% endfor %}</pre>{% endif %}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

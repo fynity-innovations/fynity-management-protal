@@ -1,0 +1,4 @@
+{% extends "layouts/app.html" if current_user and current_user.is_authenticated else "layouts/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}{% include "errors/_body.html" %}{% endblock %}
+{% block body %}{% if current_user and current_user.is_authenticated %}{{ super() }}{% else %}{% include "errors/_body.html" %}{% endif %}{% endblock %}

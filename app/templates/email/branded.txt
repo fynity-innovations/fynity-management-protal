@@ -1,0 +1,15 @@
+{{ message }}
+{% if facts %}
+{% if facts_title %}{{ facts_title }}
+{% endif %}{% for k, v in facts %}{{ k }}: {{ v }}
+{% endfor %}{% endif %}{% if ack_url %}
+Please acknowledge receipt: {{ ack_url }}
+{% endif %}{% if button %}
+{{ button[0] }}: {{ button[1] }}
+{% endif %}{% if attachments %}
+Attached: {{ attachments | join(", ") }}
+{% endif %}
+Warm regards,
+{{ sender or "Team Fynity" }}
+{{ company.legal_name }}
+{{ company.phone or "" }}{% if company.email %} · {{ company.email }}{% endif %}

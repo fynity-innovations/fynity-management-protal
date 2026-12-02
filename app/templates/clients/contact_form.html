@@ -1,0 +1,33 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% block title %}{{ "Edit contact" if contact else "New contact" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit " ~ contact.name if contact else "New contact" }}</h1><p>{{ client.name }}</p></div>
+  <a class="btn" href="{{ url_for('clients.detail', client_id=client.id) }}">Back to client</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.name, autofocus=not contact) }}
+      {{ field(form.designation) }}
+      {{ field(form.contact_role) }}
+      {{ field(form.email) }}
+      {{ field(form.phone) }}
+      {{ field(form.alt_phone) }}
+    </div>
+    {{ checkbox(form.is_primary, help="The default contact for invoices and communication.") }}
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions">
+    <button type="submit" class="btn btn-primary">Save contact</button>
+  </div>
+</form>
+{% if contact %}
+<form method="post" action="{{ url_for('clients.remove_contact', client_id=client.id, contact_id=contact.id) }}">
+  {{ empty.hidden_tag() }}
+  <button class="btn btn-danger" data-confirm="Remove {{ contact.name }} from {{ client.name }}?">Remove contact</button>
+</form>
+{% endif %}
+{% endblock %}

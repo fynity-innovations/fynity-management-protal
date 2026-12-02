@@ -1,0 +1,36 @@
+{% extends "layouts/app.html" %}
+{% block title %}Document numbering{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>Document numbers</h2>
+      <p class="small muted">Format: prefix + running number. Counters only move forward, so every number stays unique.
+        To continue after numbers issued outside the portal, enter the last number already used.</p></div>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Document</th><th>Prefix</th><th>Min. digits</th><th>Last used</th><th>Next number</th><th>Set last used</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        {% set s = r.series %}{% set f = forms[s.code] %}
+        <tr>
+          <td><strong>{{ s.description or s.code }}</strong><div class="small faint code">{{ s.code }}</div></td>
+          <td><input form="f-{{ s.code }}" class="code" name="{{ f.prefix.name }}" value="{{ f.prefix.data }}" maxlength="16" aria-label="Prefix for {{ s.code }}" size="14"></td>
+          <td><input form="f-{{ s.code }}" name="{{ f.seq_width.name }}" value="{{ f.seq_width.data }}" type="number" min="1" max="6" aria-label="Digits for {{ s.code }}" class="w-num"></td>
+          <td class="num">{{ r.last }}</td>
+          <td class="code"><strong>{{ r.next }}</strong>{% if s.period_format %}<div class="small faint">restarts each year</div>{% endif %}</td>
+          <td>{% if not s.period_format %}<input form="f-{{ s.code }}" name="{{ f.start_after.name }}" type="number" min="{{ r.last }}" placeholder="{{ r.last }}" aria-label="Last used for {{ s.code }}" class="w-num">{% endif %}</td>
+          <td class="num">
+            <form method="post" action="{{ url_for('settings.numbering_update', code=s.code) }}" id="f-{{ s.code }}">
+              {{ f.csrf_token }}
+              <button class="btn btn-sm" type="submit">Save</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

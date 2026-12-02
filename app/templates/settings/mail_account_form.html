@@ -1,0 +1,32 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% block title %}{{ acc.label if acc else "New mail account" }}{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" class="card" novalidate autocomplete="off">
+  {{ form.hidden_tag() }}
+  <div class="card-head"><h2>{{ acc.label if acc else "New mail account" }}</h2>
+    <a class="btn btn-sm" href="{{ url_for('settings.mail_accounts') }}">Back</a></div>
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.label) }}
+      {{ field(form.from_name) }}
+      {{ field(form.from_email) }}
+    </div>
+    <h3 class="section-title">Brevo SMTP</h3>
+    <div class="grid grid-3">
+      {{ field(form.smtp_username, autocomplete="off") }}
+      {{ field(form.smtp_password, help=("Stored encrypted. Leave blank to keep the current key." if acc else "Stored encrypted."), autocomplete="new-password") }}
+      {{ field(form.daily_limit) }}
+      {{ field(form.smtp_host) }}
+      {{ field(form.smtp_port) }}
+    </div>
+    {{ checkbox(form.is_default) }}
+    {{ checkbox(form.is_active) }}
+  </div>
+  <div class="card-body form-actions">
+    <a class="btn" href="{{ url_for('settings.mail_accounts') }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save account</button>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "layouts/survey.html" %}
+{% block title %}Thank you{% endblock %}
+{% block card %}
+<div class="pub-card pub-center">
+  <div class="pub-check" aria-hidden="true">✓</div>
+  <h1>Thank you, {{ sub.full_name.split()[0] | title }}!</h1>
+  <p>Your registration for <strong>{{ form.event_name or form.title }}</strong> has been received.</p>
+  {% if sub.email %}<p class="small muted">We've emailed a copy of your details to <strong>{{ sub.email }}</strong>.</p>{% endif %}
+  <p class="small muted">You can close this page now.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% from "engagements/_macros.html" import rupees %}
+{% from "components/export_menu.html" import export_menu %}
+{% block title %}All payslips{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>All payslips</h1><p>Find payslips by month, year or employee. The download has every earning and deduction, PAN and payment details.</p></div>
+  <div class="filters">{{ export_menu() }}<a class="btn" href="{{ url_for('payroll.index') }}">Payroll</a></div>
+</div>
+
+<section class="card"><div class="card-body">
+  <form method="get" class="filters">
+    <div class="field"><label for="q">Search</label><input id="q" name="q" value="{{ f.q }}" placeholder="Name, employee ID, payslip no."></div>
+    <div class="field"><label for="month">Month</label><input id="month" type="month" name="month" value="{{ f.month }}" data-autosubmit></div>
+    <div class="field"><label for="year">Year</label><select id="year" name="year" data-autosubmit>
+      <option value="">All years</option>{% for y in years %}<option value="{{ y }}" {{ 'selected' if f.year == y }}>{{ y }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="employee">Employee</label><select id="employee" name="employee" data-autosubmit>
+      <option value="">Everyone</option>{% for p in people %}<option value="{{ p.id }}" {{ 'selected' if f.employee == p.id }}>{{ p.full_name }} · {{ p.employee_code }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="status">Status</label><select id="status" name="status" data-autosubmit>
+      <option value="">Any</option>{% for v in ["draft", "published", "paid", "void"] %}<option value="{{ v }}" {{ 'selected' if f.status == v }}>{{ v | capitalize }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a class="btn" href="{{ url_for('payroll.payslips') }}">Clear</a>
+  </form>
+  <p class="small muted">A month overrides the year.</p>
+</div></section>
+
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Payslips</div><div class="value sm">{{ totals.n }}</div></div>
+  <div class="card stat"><div class="label">Gross</div><div class="value sm">{{ rupees(totals.gross, 2) }}</div></div>
+  <div class="card stat"><div class="label">Net pay</div><div class="value sm">{{ rupees(totals.net, 2) }}</div><div class="hint">Deductions {{ rupees(totals.deductions, 2) }}</div></div>
+  <div class="card stat"><div class="label">Paid</div><div class="value sm money-in">{{ rupees(totals.paid, 2) }}</div></div>
+</div>
+
+<section class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Month</th><th>Employee</th><th>Payslip</th><th class="num">Gross</th><th class="num">Deductions</th><th class="num">Net pay</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for p in rows %}
+    <tr class="{{ 'reversed' if p.status == 'void' }}">
+      <td class="nowrap">{{ p.period_start.strftime("%b %Y") }}</td>
+      <td><strong>{{ p.full_name }}</strong><div class="small faint code">{{ p.employee_code }}</div></td>
+      <td class="code small">{{ p.payslip_no or "Draft" }}</td>
+      <td class="num">{{ rupees(p.gross_earnings, 2) }}</td><td class="num">{{ rupees(p.total_deductions, 2) }}</td>
+      <td class="num"><strong>{{ rupees(p.net_pay, 2) }}</strong></td>
+      <td>{{ status({"draft": "deactivated", "published": "upcoming", "paid": "paid", "void": "cancelled"}[p.status], p.status | capitalize) }}
+        {% if p.payment_date and p.status == "paid" %}<div class="small faint">{{ p.payment_date | dmy }}</div>{% endif %}</td>
+      <td class="num nowrap"><a class="btn btn-sm" href="{{ url_for('payroll.payslip', ps_id=p.id) }}">Open</a>
+        {% if p.status in ("published", "paid") %}<a class="btn btn-sm" href="{{ url_for('payroll.payslip_pdf', ps_id=p.id) }}" target="_blank" rel="noopener">PDF</a>{% endif %}</td>
+    </tr>
+  {% else %}<tr><td colspan="8" class="empty">No payslips match these filters.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

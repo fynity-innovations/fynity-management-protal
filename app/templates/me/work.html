@@ -1,0 +1,51 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% set TITLES = [("project", "Projects", "💼"), ("workshop", "Workshops", "🎓"), ("program", "Programs", "📘"), ("event", "Events", "🎤")] %}
+{% block title %}My work{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My work</h1>
+  <p>Everything you're assigned to{% if pay.start and pay.end %} · your engagement runs {{ pay.start | dmy }} → {{ pay.end | dmy }} ({{ pay.duration }}){% endif %}.</p></div></div>
+
+{% if not count and not sessions %}
+<section class="card"><div class="card-body empty-state"><div class="empty-ico">📋</div><h3>Nothing assigned yet</h3>
+  <p class="muted">When the Fynity team assigns you to a workshop, project, program or event, it shows up here.</p></div></section>
+{% endif %}
+{% for key, label, emoji in TITLES %}{% set items = groups[key] %}{% if items %}
+<section class="card"><div class="card-head"><h2>{{ emoji }} {{ label }} <span class="pill pill-muted">{{ items | length }}</span></h2></div>
+  {% if items %}<div class="card-body work-cards">
+    {% for a in items %}
+    <article class="work-card">
+      <header><div><strong>{{ a.title }}</strong><div class="small faint">{{ a.code }}{% if a.category %} · {{ a.category }}{% endif %}</div></div>{{ status(a.status) }}</header>
+      <dl class="kv kv-tight">
+        <dt>Client</dt><dd>{{ a.client_name or "—" }}</dd>
+        <dt>Dates</dt><dd>{{ a.start_date | dmy or "—" }}{% if a.end_date %} → {{ a.end_date | dmy }}{% endif %}{% if a.start_date and a.end_date %} <span class="muted">({{ duration_label(a.start_date, a.end_date) }})</span>{% endif %}</dd>
+        <dt>My role</dt><dd>{{ a.role | humanize }}{% if a.section_title %} · section {{ a.section_title }}{% if a.section_students %} ({{ a.section_students }} students){% endif %}{% endif %}</dd>
+        {% if a.assigned_from or a.assigned_to %}<dt>My dates</dt><dd>{{ a.assigned_from | dmy or "—" }} → {{ a.assigned_to | dmy or "—" }}</dd>{% endif %}
+        <dt>Where</dt><dd>{{ (a.delivery_mode or "—") | capitalize }}{% if a.location %} · {{ a.location }}{% endif %}</dd>
+        {% if a.participant_count %}<dt>Participants</dt><dd>{{ a.participant_count }}</dd>{% endif %}
+        <dt>Coordinator</dt><dd>{{ a.coordinator or "—" }}</dd>
+        {% if a.agreed_fee %}<dt>My fee</dt><dd><strong>₹ {{ a.agreed_fee | inr }}</strong></dd>{% endif %}
+        {% if a.responsibilities %}<dt>Responsibilities</dt><dd>{{ a.responsibilities }}</dd>{% endif %}
+        <dt>Progress</dt><dd><progress class="sm" value="{{ a.progress_pct }}" max="100" aria-label="Progress"></progress> {{ a.progress_pct }}%{% if a.current_stage %} · {{ a.current_stage }}{% endif %}</dd>
+      </dl>
+      {% if a.description %}<p class="small muted">{{ a.description }}</p>{% endif %}
+    </article>
+    {% endfor %}
+  </div>{% endif %}
+</section>
+{% endif %}{% endfor %}
+
+{% if sessions %}
+<section class="card"><div class="card-head"><h2>🧑‍🏫 Training sessions <span class="pill pill-muted">{{ sessions | length }}</span></h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Session</th><th>Workshop</th><th>College / client</th><th>Dates</th><th class="num">Students</th><th>Mode</th><th>Status</th></tr></thead>
+    <tbody>{% for s in sessions %}
+      <tr><td><strong>{{ s.title }}</strong>{% if s.branch or s.academic_year %}<div class="small faint">{{ s.branch or "" }} {{ s.academic_year or "" }}</div>{% endif %}</td>
+        <td class="small">{{ s.workshop_title }}<div class="faint">{{ s.code }}</div></td><td class="small">{{ s.client_name or "—" }}{% if s.location %}<div class="faint">{{ s.location }}</div>{% endif %}</td>
+        <td class="small nowrap">{{ s.start_date | dmy or "—" }}{% if s.end_date %} → {{ s.end_date | dmy }}{% endif %}{% if s.duration_days %}<div class="faint">{{ s.duration_days }} day{{ "s" if s.duration_days != 1 }}</div>{% endif %}</td>
+        <td class="num">{{ s.student_count }}</td><td>{{ (s.delivery_mode or "—") | capitalize }}</td><td>{{ status(s.status) }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

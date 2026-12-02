@@ -1,0 +1,76 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}{{ "Edit draft invoice" if inv else "New invoice" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit draft invoice" if inv else "New invoice" }}</h1>
+    <p>{% if eng %}For <a href="{{ url_for(eng_ep[eng.type] ~ '.detail', eng_id=eng.id) }}">{{ eng.code }}</a> · {{ eng.title }}{% if phase %} · <strong>{{ phase.name }}</strong> ({{ rupees(phase.expected_amount) }}){% endif %}
+       {% if eng.type == "workshop" %} · <strong>{{ ("Section-wise invoice: " ~ section.title ~ " (" ~ section.student_count ~ " students)") if section else "Overall workshop invoice (all sections)" }}</strong>{% endif %}
+       {% else %}Standalone invoice (numbered FYNOT…). To invoice a project or workshop, start from its page.{% endif %}</p></div>
+  <a class="btn" href="{{ url_for('invoices.detail', inv_id=inv.id) if inv else (url_for(eng_ep[eng.type] ~ '.detail', eng_id=eng.id, tab='payments') if eng else url_for('invoices.index')) }}">Cancel</a>
+</div>
+
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.layout, help="Matches your existing invoice designs.") }}
+      {{ field(form.invoice_date) }}
+      {{ field(form.due_date) }}
+      {% if not eng %}{{ field(form.client_id) }}{% endif %}
+      {{ field(form.reference_no) }}
+    </div>
+
+    <h3 class="section-title">Billed to (copied onto the invoice when issued)</h3>
+    <div class="grid grid-3">
+      {{ field(form.bill_to_attention) }}
+      {{ field(form.bill_to_name, cls="span-2") }}
+      {{ field(form.bill_to_contact) }}
+      {{ field(form.bill_to_email) }}
+      {{ field(form.bill_to_phone) }}
+      {{ field(form.bill_to_address, cls="span-2") }}
+      <div>{{ field(form.bill_to_gstin) }}</div>
+      {{ field(form.bill_to_state_code) }}
+      {{ field(form.place_of_supply) }}
+    </div>
+
+    <h3 class="section-title">Amount</h3>
+    {% if form.layout.data == "workshop" or (eng and eng.type == "workshop") %}
+      <div class="grid grid-3">{{ field(form.fee_per_student, help=("Students are taken from this section." if section else "Students and sections are taken from the workshop's Sections tab.")) }}</div>
+      {% if others %}<div class="callout callout-warning"><strong>This workshop already has {{ others | length }} other invoice{{ "s" if others | length != 1 }}:</strong>
+        {% for o in others %}<a href="{{ url_for('invoices.detail', inv_id=o.id) }}">{{ o.invoice_no or "Draft" }}</a> ({{ o.section_title or "overall" }}, {{ rupees(o.total_amount) }}){{ ", " if not loop.last }}{% endfor %}.
+        <div class="small">Each issued invoice counts as money due. If the overall invoice and the section invoices are for the same money, collect payment against one set only (or cancel the ones you don't need) so it isn't counted twice.</div></div>{% endif %}
+    {% endif %}
+    {% if phase %}
+      <div class="grid grid-3">{{ field(form.instalment_label) }}{{ field(form.domain, cls="span-2") }}</div>
+      <p class="small muted">Amount = this phase: {{ rupees(phase.expected_amount, 2) }} of the {{ rupees(eng.contract_value) }} contract.</p>
+    {% endif %}
+    <div class="lines">
+      <p class="small muted">Line items are used by the “Line items” layout.</p>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Rate (₹)</th></tr></thead>
+          <tbody>
+          {% for ln in form.lines %}
+            <tr><td>{{ ln.form.description(aria_label="Line " ~ loop.index ~ " description", class_="w-full") }}</td>
+                <td class="num">{{ ln.form.quantity(aria_label="Quantity", class_="w-num") }}</td>
+                <td class="num">{{ ln.form.rate(aria_label="Rate", class_="w-rate") }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="grid grid-3">
+      {{ field(form.tax_rate_id) }}
+      {{ field(form.discount) }}
+      {{ field(form.bank_account_id) }}
+    </div>
+    <div class="grid grid-2">{{ field(form.notes) }}{{ field(form.terms) }}</div>
+  </div>
+  <div class="card-body form-actions">
+    <span class="small muted">Saving keeps it as a draft — no number is used until you issue it.</span>
+    <button class="btn btn-primary" type="submit">Save draft</button>
+  </div>
+</form>
+{% endblock %}

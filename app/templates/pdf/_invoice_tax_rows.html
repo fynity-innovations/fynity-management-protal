@@ -1,0 +1,5 @@
+{# Rendered only when tax applies; hidden for current (non-GST) invoices. #}
+{% if invoice.cgst_amount %}<tr><td class="label">CGST @ {{ invoice.cgst_rate | qty }}%</td><td{% if invoice.layout == "itemized" %} class="num"{% endif %}>{{ invoice.cgst_amount | inr }}</td></tr>{% endif %}
+{% if invoice.sgst_amount %}<tr><td class="label">SGST @ {{ invoice.sgst_rate | qty }}%</td><td{% if invoice.layout == "itemized" %} class="num"{% endif %}>{{ invoice.sgst_amount | inr }}</td></tr>{% endif %}
+{% if invoice.igst_amount %}<tr><td class="label">IGST @ {{ invoice.igst_rate | qty }}%</td><td{% if invoice.layout == "itemized" %} class="num"{% endif %}>{{ invoice.igst_amount | inr }}</td></tr>{% endif %}
+{% if invoice.round_off %}<tr><td class="label">Round Off</td><td{% if invoice.layout == "itemized" %} class="num"{% endif %}>{{ invoice.round_off | inr }}</td></tr>{% endif %}

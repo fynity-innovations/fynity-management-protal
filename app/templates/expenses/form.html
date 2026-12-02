@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% block title %}Add expense{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Add expense</h1>
+  <p>Pick the main category first: <strong>project-related</strong> (a project, workshop, program or event) or
+     <strong>other business</strong> (gifts, laptops &amp; equipment, office, general). Then say how it was paid — straight from the
+     Fynity bank account (goes to the ledger now) or personally by a founder / employee (becomes a claim to reimburse).</p></div>
+  <a class="btn" href="{{ url_for('expenses.index') }}">Cancel</a></div>
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.description, cls="span-2", autofocus=true) }}{{ field(form.amount) }}
+      {{ field(form.expense_date) }}{{ field(form.category_id) }}{{ field(form.engagement_id) }}
+      {{ field(form.section_id) }}{{ field(form.payee_employee_id) }}
+    </div>
+    <h3 class="section-title">How was it paid?</h3>
+    <div class="grid grid-3">
+      {{ field(form.paid_source) }}{{ field(form.bank_account_id, help="Which Fynity account the money left.") }}
+      {{ field(form.paid_by_user_id, help="Who paid from their own pocket (they get reimbursed).") }}
+      {{ field(form.payment_method) }}{{ field(form.reference_no) }}{{ field(form.receipt) }}
+    </div>
+    {{ checkbox(form.submit_claim, help="Untick to just record a founder's spend now and claim it later.") }}
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save expense</button></div>
+</form>
+{% endblock %}

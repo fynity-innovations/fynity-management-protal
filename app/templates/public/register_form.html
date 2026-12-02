@@ -1,0 +1,61 @@
+{% extends "layouts/survey.html" %}
+{% block title %}{{ form.title }}{% endblock %}
+{% block card %}
+<form method="post" enctype="multipart/form-data" class="pub-form" novalidate>
+  {{ empty.hidden_tag() }}
+  <div class="pub-card pub-head-card">
+    <div class="reg-head">
+      <div>
+        <span class="reg-eyebrow">Student registration</span>
+        <h1>{{ form.title }}</h1>
+        {% if form.college_name %}<p class="muted">{{ form.college_name }}</p>{% endif %}
+      </div>
+      {% if form.logo_file_id %}<img class="reg-college-logo" src="{{ url_for('public.reg_logo', form_id=form.id) }}" alt="{{ form.college_name or '' }}">{% endif %}
+    </div>
+    {% if form.intro %}<p class="prewrap">{{ form.intro }}</p>{% endif %}
+    {% if errors %}<div class="flash flash-error" role="alert">Please correct the {{ errors | length }} highlighted field{{ "s" if errors | length != 1 }}.</div>{% endif %}
+    <p class="small faint">* Required · After you submit, we'll email you a copy of your details.</p>
+  </div>
+
+  <div class="pub-card">
+    <div class="reg-grid">
+    {% for f in form.fields %}
+      {% set key = "x-" ~ f.key %}{% set v = values.get(key, "") if values else "" %}
+      {% set wide = f.type in ("textarea",) or f.key in ("address",) %}
+      <div class="field reg-field{{ ' wide' if wide }}{{ ' has-error' if errors.get(f.key) }}">
+        <label for="{{ key }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}</label>
+        {% if f.type == "textarea" %}
+          <textarea id="{{ key }}" name="{{ key }}" rows="3" maxlength="2000">{{ v }}</textarea>
+        {% elif f.type == "select" %}
+          <select id="{{ key }}" name="{{ key }}"><option value="">— Select —</option>
+            {% for o in f.options %}<option value="{{ o }}" {{ "selected" if v == o }}>{{ o }}</option>{% endfor %}</select>
+        {% elif f.type == "yesno" %}
+          <div class="choice-pills">
+            {% for o in ["Yes", "No"] %}<label class="choice-pill"><input type="radio" name="{{ key }}" value="{{ o }}" {{ "checked" if v == o }}><span>{{ o }}</span></label>{% endfor %}
+          </div>
+        {% elif f.type == "image" %}
+          <input id="{{ key }}" type="file" name="{{ key }}" accept="image/png,image/jpeg,image/webp" data-crop>
+          <div class="help">JPG or PNG, up to 2 MB.</div>
+        {% elif f.type == "document" %}
+          <input id="{{ key }}" type="file" name="{{ key }}" accept="application/pdf">
+          <div class="help">PDF, up to 5 MB.</div>
+        {% else %}
+          <input id="{{ key }}" name="{{ key }}" value="{{ v }}"
+            {%- if f.type == "email" %} type="email" autocomplete="email" placeholder="yourname@gmail.com"
+            {%- elif f.type == "phone" %} type="tel" inputmode="numeric" maxlength="10" pattern="[6-9][0-9]{9}" data-digits data-phone placeholder="10-digit mobile"
+            {%- elif f.type == "number" %} inputmode="decimal"
+            {%- elif f.type == "date" %} type="date"
+            {%- elif f.type == "url" %} type="url" placeholder="https://"
+            {%- endif %} maxlength="300">
+        {% endif %}
+        {% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}
+        {% if errors.get(f.key) %}<div class="error">{{ errors[f.key] }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    </div>
+  </div>
+
+  <div class="hp" aria-hidden="true"><label>Website <input name="website" tabindex="-1" autocomplete="off"></label></div>
+  <div class="pub-actions"><button class="btn btn-primary btn-lg" type="submit">Submit registration</button></div>
+</form>
+{% endblock %}

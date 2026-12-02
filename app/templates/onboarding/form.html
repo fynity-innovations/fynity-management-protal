@@ -1,0 +1,27 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import checkbox %}
+{% from "employees/_details_fields.html" import details_sections %}
+{% block title %}Your details{% endblock %}
+{% block content %}
+<div class="steps"><span class="done">1 · Email ✓</span><span class="done">2 · Verify ✓</span><span class="on">3 · Your details</span><span>4 · Approval</span></div>
+<div class="reg-intro">
+  <h1>Tell us about yourself</h1>
+  <p>Registering as <strong>{{ email }}</strong>. All fields marked <span class="req-star">*</span> are required.
+     You can save and come back to this link any time before submitting.</p>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="stack reg-form" novalidate>
+  {{ form.hidden_tag() }}
+  {{ details_sections(form, mode="self", uploaded=uploaded, has_account=has_account) }}
+
+  <section class="card reg-card reg-submit"><div class="card-body form">
+    {{ checkbox(form.declaration) }}
+    <p class="small muted">After you submit, a Fynity admin reviews your details, assigns your role and start date,
+      and you'll receive an email to set your password.</p>
+    <div class="form-actions">
+      <button class="btn" type="submit" name="save_draft" value="1">Save and continue later</button>
+      <button class="btn btn-primary btn-lg" type="submit" name="submit_application" value="1">Submit for approval</button>
+    </div>
+  </div></section>
+</form>
+{% endblock %}

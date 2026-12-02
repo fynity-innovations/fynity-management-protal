@@ -1,0 +1,122 @@
+{% extends "layouts/app.html" %}
+{% from "drive/_ui.html" import ficon %}
+{% block title %}{{ f.name }} · Drive{% endblock %}
+{% macro share_selects(eng_val, emp_val, pre) %}
+  <div class="field"><label for="{{ pre }}-eng">Team of</label><select id="{{ pre }}-eng" name="engagement_id">
+    <option value="">— Nobody —</option>
+    {% for e in engs %}<option value="{{ e.id }}" {{ "selected" if eng_val == e.id }}>{{ e.code }} · {{ e.title[:34] }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="{{ pre }}-emp">Person</label><select id="{{ pre }}-emp" name="employee_id">
+    <option value="">— Nobody —</option>
+    {% for p in people %}<option value="{{ p.id }}" {{ "selected" if emp_val == p.id }}>{{ p.full_name }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% block content %}
+{% set admin = current_user.role == "admin" %}
+<div data-dropzone>
+<nav class="drive-crumbs" aria-label="Folder path">
+  <a href="{{ url_for('drive.index') }}">{{ "Drive" if admin else "My drive" }}</a>
+  {% for p in path %}<span aria-hidden="true">›</span>{% if loop.last %}<strong>{{ p.name }}</strong>{% else %}<a href="{{ url_for('drive.folder', folder_id=p.id) }}">{{ p.name }}</a>{% endif %}{% endfor %}
+</nav>
+
+<div class="drive-head">
+  <div class="drive-title">{{ ficon("folder") }}
+    <div><h1>{{ f.name }}</h1>
+      <p class="small muted">{% if inherited_eng %}👥 {{ inherited_eng.code }} team{% endif %}{% if inherited_eng and inherited_emp %} · {% endif %}{% if inherited_emp %}👤 {{ inherited_emp.full_name }}{% endif %}{% if not inherited_eng and not inherited_emp %}🔒 Admins only{% endif %}
+        · {{ subs | length }} folder{{ "s" if subs | length != 1 }} · {{ files | length }} file{{ "s" if files | length != 1 }}</p></div>
+  </div>
+
+  <div class="drive-toolbar">
+    <form method="post" action="{{ url_for('drive.upload', folder_id=f.id) }}" enctype="multipart/form-data" class="inline" data-upload-form>
+      {{ empty.hidden_tag() }}
+      <label class="btn btn-primary btn-upload" title="Up to {{ max_mb }} MB per file">
+        <input type="file" name="files" multiple hidden data-autosubmit data-upload-input>⬆ Upload
+      </label>
+    </form>
+
+    <details class="inline-form tb-pop">
+      <summary class="btn">＋ New folder</summary>
+      <div class="pop"><form method="post" action="{{ url_for('drive.create') }}" class="form">{{ empty.hidden_tag() }}
+        <input type="hidden" name="parent_id" value="{{ f.id }}">
+        <div class="field"><label for="nf">Folder name</label><input id="nf" name="name" required maxlength="120" placeholder="e.g. Day 1 recordings"></div>
+        <button class="btn btn-primary btn-sm" type="submit">Create</button></form></div>
+    </details>
+
+    {% if admin %}
+    <details class="inline-form tb-pop">
+      <summary class="btn">👥 Share</summary>
+      <div class="pop"><form method="post" action="{{ url_for('drive.assign', folder_id=f.id) }}" class="form">{{ empty.hidden_tag() }}
+        <p class="small muted">Everything in this folder is shared.</p>
+        {{ share_selects(f.engagement_id, f.employee_id, "fs") }}
+        <button class="btn btn-primary btn-sm" type="submit">Save</button></form></div>
+    </details>
+    {% endif %}
+
+    <details class="inline-form tb-pop kebab">
+      <summary class="btn" aria-label="More folder options">⋮</summary>
+      <div class="pop menu-pop">
+        <form method="post" action="{{ url_for('drive.rename', folder_id=f.id) }}" class="form">{{ empty.hidden_tag() }}
+          <div class="field"><label for="rn">Rename folder</label><input id="rn" name="name" value="{{ f.name }}" required maxlength="120"></div>
+          <button class="btn btn-sm" type="submit">Rename</button></form>
+        {% if admin or not is_root %}
+        <form method="post" action="{{ url_for('drive.delete', folder_id=f.id) }}" class="menu-danger">{{ empty.hidden_tag() }}
+          <button class="btn btn-sm btn-danger" data-confirm="Delete “{{ f.name }}” and everything inside it?">🗑 Delete folder</button></form>
+        {% endif %}
+      </div>
+    </details>
+  </div>
+</div>
+
+<div class="drop-hint" aria-hidden="true">Drop files to upload to “{{ f.name }}”</div>
+
+{% if subs %}
+<div class="drive-grid">
+  {% for s in subs %}{% set n = st.get(s.id, (0, 0)) %}
+    <a class="drive-tile drive-tile-sm" href="{{ url_for('drive.folder', folder_id=s.id) }}">{{ ficon("folder") }}
+      <span class="drive-tile-text"><span class="drive-tile-name">{{ s.name }}</span><span class="drive-tile-meta">{{ n[0] }} file{{ "s" if n[0] != 1 }}</span></span></a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<section class="card drive-list">
+  {% if files %}
+  <div class="drive-list-head"><span>Name</span><span>Size</span><span>Added</span><span></span></div>
+  <ul class="drive-files">
+    {% for d in files %}{% set k = kind(d.mime_type) %}
+    <li>
+      <a class="drive-file-main" href="{{ url_for('drive.download', file_id=d.id) }}" target="_blank" rel="noopener">
+        {% if k == "image" %}<span class="drive-thumb"><img src="{{ url_for('drive.download', file_id=d.id) }}" alt="" loading="lazy"></span>{% else %}{{ ficon(k) }}{% endif %}
+        <span class="drive-file-name">{{ d.name }}
+          {% if d.engagement_id or d.employee_id %}<span class="drive-shared" title="Shared on its own">👥 {{ eng_names.get(d.engagement_id, "") }}{{ " · " if d.engagement_id and d.employee_id }}{{ emp_names.get(d.employee_id, "") }}</span>{% endif %}</span>
+      </a>
+      <span class="small muted nowrap">{{ human(d.size_bytes) }}</span>
+      <span class="small muted nowrap" title="{{ d.uploaded_at | ist }}">{{ d.uploaded_at | ist("%d %b %Y") }} · {{ uploaders.get(d.uploaded_by, "—") }}</span>
+      <details class="inline-form kebab file-menu">
+        <summary class="icon-btn" aria-label="Options for {{ d.name }}">⋮</summary>
+        <div class="pop menu-pop">
+          <a class="menu-item" href="{{ url_for('drive.download', file_id=d.id) }}" target="_blank" rel="noopener">👁 Open</a>
+          <a class="menu-item" href="{{ url_for('drive.download', file_id=d.id, download=1) }}">⬇ Download</a>
+          <details class="menu-sub"><summary class="menu-item">✎ Rename</summary>
+            <form method="post" action="{{ url_for('drive.rename_file', file_id=d.id) }}" class="form">{{ empty.hidden_tag() }}
+              <div class="field"><input name="name" value="{{ d.name }}" required maxlength="200" aria-label="New name"></div>
+              <button class="btn btn-primary btn-sm" type="submit">Save</button></form>
+          </details>
+          {% if admin %}
+          <details class="menu-sub"><summary class="menu-item">👥 Share</summary>
+            <form method="post" action="{{ url_for('drive.share_file', file_id=d.id) }}" class="form">{{ empty.hidden_tag() }}
+              {{ share_selects(d.engagement_id, d.employee_id, "s" ~ loop.index) }}
+              <button class="btn btn-primary btn-sm" type="submit">Save sharing</button></form>
+          </details>
+          {% endif %}
+          <form method="post" action="{{ url_for('drive.delete_file', file_id=d.id) }}" class="menu-danger">{{ empty.hidden_tag() }}
+            <button class="menu-item danger" data-confirm="Delete {{ d.name }}?">🗑 Delete</button></form>
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <div class="card-body empty-state"><div class="empty-ico">📂</div>
+    <p class="muted">This folder is empty. Click <strong>Upload</strong> or drop files here.</p></div>
+  {% endif %}
+</section>
+</div>
+{% endblock %}

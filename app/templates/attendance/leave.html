@@ -1,0 +1,23 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status as pill %}
+{% block title %}Leave requests{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Leave requests</h1><p>Approved leave is marked on the attendance register automatically.</p></div>
+  <a class="btn" href="{{ url_for('attendance.index') }}">Attendance register</a></div>
+<div class="subnav">{% for v, l in [("pending", "Waiting"), ("approved", "Approved"), ("rejected", "Rejected"), ("all", "All")] %}
+  <a class="btn btn-sm {{ 'btn-primary' if status == v }}" href="{{ url_for('attendance.leave', status=v) }}">{{ l }}</a>{% endfor %}</div>
+<section class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Person</th><th>Type</th><th>Dates</th><th class="num">Days</th><th>Reason</th><th>Status / decision</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><strong>{{ r.full_name }}</strong><div class="small faint code">{{ r.employee_code }}</div></td><td>{{ r.type_name }}</td>
+      <td class="small nowrap">{{ r.start_date | dmy }}{% if r.end_date != r.start_date %} – {{ r.end_date | dmy }}{% endif %}{% if r.half_day %} (half){% endif %}</td>
+      <td class="num">{{ r.days | qty }}</td><td class="small">{{ r.reason or "" }}</td>
+      <td>{% if r.status == "pending" %}
+        <form method="post" class="inline-add">{{ empty.hidden_tag() }}<input type="hidden" name="request_id" value="{{ r.id }}">
+          <div class="field"><label for="n-{{ r.id }}" class="sr-only">Note</label><input id="n-{{ r.id }}" name="note" placeholder="Note (required to reject)"></div>
+          <button class="btn btn-sm" name="decision" value="reject">Reject</button>
+          <button class="btn btn-sm btn-primary" name="decision" value="approve">Approve</button></form>
+      {% else %}{{ pill({"approved": "approved", "rejected": "rejected"}.get(r.status, "deactivated"), r.status | capitalize) }} <span class="small muted">{{ r.review_note or "" }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">Nothing here.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

@@ -1,0 +1,44 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% set ENG_EP = {"project": "projects", "workshop": "workshops", "program": "programs", "event": "events"} %}
+{% block title %}{{ e.expense_no }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ e.description }}</h1>
+  <p><span class="code">{{ e.expense_no }}</span> · <strong>{{ rupees(e.amount, 2) }}</strong> · {{ labels.get(e.claim_status) }}
+    {% if e.status == "cancelled" %} · {{ status("cancelled", "Cancelled") }}{% endif %}</p></div>
+  <a class="btn" href="{{ url_for('expenses.index') }}">Back</a></div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Details</h2></div><div class="card-body"><dl class="kv">
+    <dt>Date</dt><dd>{{ e.expense_date | dmy }}</dd><dt>Category</dt><dd>{{ info.category_name }}</dd>
+    <dt>For</dt><dd>{% if info.eng_id %}<a href="{{ url_for(ENG_EP[info.eng_type] ~ '.detail', eng_id=info.eng_id) }}">{{ info.eng_code }}</a> · {{ info.eng_title }}{% else %}General / overhead{% endif %}</dd>
+    <dt>Paid by</dt><dd>{{ sources.get(e.paid_source) }}{% if info.payer_name %} — {{ info.payer_name }}{% endif %}{% if info.bank_name %} — {{ info.bank_name }}{% endif %}</dd>
+    <dt>Method · ref</dt><dd>{{ e.payment_method or "—" }} {{ e.reference_no or "" }}</dd>
+    {% if info.vendor_name %}<dt>Vendor</dt><dd>{{ info.vendor_name }}</dd>{% endif %}
+    {% if info.bill_ref %}<dt>Bill</dt><dd><a href="{{ url_for('expenses.bill_detail', bill_id=info.bill_id) }}">{{ info.bill_ref }}</a></dd>{% endif %}
+    {% if e.receipt_file_id %}<dt>Receipt</dt><dd><a href="{{ url_for('files.download', file_id=e.receipt_file_id) }}" target="_blank" rel="noopener">Open</a></dd>{% endif %}
+    {% if e.notes %}<dt>Notes</dt><dd>{{ e.notes }}</dd>{% endif %}
+    {% if info.reviewer_name %}<dt>Reviewed</dt><dd>{{ info.reviewer_name }} · {{ e.reviewed_at | ist }}{% if e.review_note %} — {{ e.review_note }}{% endif %}</dd>{% endif %}
+    {% if e.cancel_reason %}<dt>Cancelled</dt><dd>{{ e.cancel_reason }}</dd>{% endif %}
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Actions</h2></div><div class="card-body stack">
+    {% if e.status == "active" and e.claim_status in ("submitted", "under_review") %}
+      <form method="post" class="form">{{ rf.hidden_tag() }}{{ field(rf.note, help="Required when rejecting.") }}
+        <div class="form-actions">
+          <button class="btn btn-danger" name="action" value="reject">Reject</button>
+          <button class="btn btn-primary" name="action" value="approve">Approve claim</button></div></form>
+    {% elif e.status == "active" and e.claim_status == "unclaimed" %}
+      <form method="post">{{ rf.hidden_tag() }}<button class="btn btn-primary" name="action" value="submit">Submit as a claim</button></form>
+    {% elif e.claim_status in ("approved", "reimbursement_pending") and e.status == "active" %}
+      <p>Approved. <a href="{{ url_for('expenses.payouts') }}">Pay it from the payouts page</a>.</p>
+    {% endif %}
+    {% if e.status == "active" and e.claim_status != "reimbursed" %}
+      <form method="post" class="form">{{ cf.hidden_tag() }}{{ field(cf.reason) }}
+        <div class="form-actions"><button class="btn btn-danger" name="action" value="cancel" data-confirm="Cancel this expense?{{ ' The ledger entry will be reversed.' if e.paid_source == 'company_account' else '' }}">Cancel expense</button></div></form>
+    {% endif %}
+  </div></section>
+</div>
+<section class="card"><div class="card-head"><h2>History</h2></div><div class="card-body"><ul class="timeline">
+  {% for log in history %}<li>{{ log.actor_name or "System" }} · {{ log.action | humanize | lower }} <span class="small faint">{{ log.occurred_at | ist }}</span>{% if log.reason %}<div class="small">{{ log.reason }}</div>{% endif %}</li>{% endfor %}
+</ul></div></section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Record a bill{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Record a vendor bill</h1><p>Need a new supplier? <a href="{{ url_for('clients.vendor_form') }}" target="_blank" rel="noopener">Add a vendor</a> and reload.</p></div>
+  <a class="btn" href="{{ url_for('expenses.bills') }}">Cancel</a></div>
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">{{ field(form.vendor_id) }}{{ field(form.vendor_bill_no) }}{{ field(form.bill_date) }}
+      {{ field(form.due_date) }}{{ field(form.category_id) }}{{ field(form.engagement_id) }}
+      {{ field(form.description, cls="span-all") }}
+      {{ field(form.amount_before_tax) }}{{ field(form.tax_amount) }}{{ field(form.tds_amount) }}
+      {{ field(form.bill_file, cls="span-2") }}</div>
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save bill</button></div>
+</form>
+{% endblock %}

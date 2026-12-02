@@ -1,0 +1,7 @@
+Your Fynity verification code is:
+
+    {{ code }}
+
+It expires in {{ minutes }} minutes. If you didn't request it, ignore this email.
+
+— Fynity Innovations LLP

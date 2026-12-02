@@ -1,0 +1,50 @@
+{# Any report as a branded A4-landscape PDF. Context: rep, period_label, company, generated #}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ rep.title }}</title>
+<style>
+{% include "pdf/_base.css" %}
+@page { size: A4 landscape; margin: 14mm 12mm 16mm;
+        @bottom-center { content: "Page " counter(page) " of " counter(pages); font-size: 8pt; color: #888; }
+        @bottom-left { content: "{{ company.legal_name }} · Confidential"; font-size: 8pt; color: #888; } }
+body { font-size: 8.6pt; }
+.head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2.5pt solid #7B2FBE; padding-bottom: 8px; }
+.head .logo img { height: 30px; }
+.head .meta { text-align: right; }
+.head h1 { font-size: 15pt; margin: 0; color: #0b0b2e; }
+.head p { margin: 1px 0; color: #555; text-align: right; }
+.desc { margin: 8px 0 4px; color: #444; }
+h2 { font-size: 10.5pt; margin: 14px 0 5px; color: #1d1150; page-break-after: avoid; }
+table.r { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+table.r th { background: #1D1D3F; color: #fff; font-weight: 700; text-align: left; padding: 4px 5px; font-size: 7.8pt; }
+table.r td { padding: 3.5px 5px; border-bottom: 0.5pt solid #ddd; vertical-align: top; }
+table.r tr:nth-child(even) td { background: #f7f7fb; }
+table.r .num { text-align: right; white-space: nowrap; }
+table.r tr.total td { font-weight: 700; border-top: 1pt solid #333; background: #eef0f6; }
+table.r tr { page-break-inside: avoid; }
+.empty { color: #999; font-style: italic; }
+</style>
+</head>
+<body>
+<div class="head">
+  <div class="logo">{% if company.brand_logo_url %}<img src="{{ company.brand_logo_url }}" alt="Fynity">{% else %}<strong>{{ company.legal_name }}</strong>{% endif %}</div>
+  <div class="meta"><h1>{{ rep.title }}</h1>
+    <p>{{ period_label }} · generated {{ generated.strftime("%d-%m-%Y %H:%M") }} IST</p></div>
+</div>
+{% if rep.description %}<p class="desc">{{ rep.description }}</p>{% endif %}
+{% for t in rep.tables %}
+  <h2>{{ t.title }}</h2>
+  <table class="r">
+    <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if loop.index0 in t.money }}">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for r in t.rows %}<tr>{% for v in r %}{% set i = loop.index0 %}
+      <td class="{{ 'num' if i in t.money }}">{% if i in t.money and v is number %}<span class="rupee">₹</span> {{ v | inr(0) }}{% elif v is not none and v.__class__.__name__ == 'date' %}{{ v | dmy }}{% else %}{{ v if v is not none else "—" }}{% endif %}</td>{% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ t.columns | length }}" class="empty">No data.</td></tr>{% endfor %}
+    {% if t.total_row and t.rows %}<tr class="total">{% for v in t.total_row %}<td class="{{ 'num' if loop.index0 in t.money }}">{% if loop.index0 in t.money and v is number %}<span class="rupee">₹</span> {{ v | inr(0) }}{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endif %}
+    </tbody>
+  </table>
+{% endfor %}
+</body>
+</html>

@@ -1,0 +1,43 @@
+{# Training duration, salary and assignment payments. Used on the trainer's home page and the admin's profile view
+   so both always show the same numbers. Expects `pay` from services/selfservice.pay_summary(). #}
+{% set TYPE_LABEL = {"project": "Projects", "workshop": "Workshops", "program": "Programs", "event": "Events"} %}
+{% macro pay_cards(pay, admin=False) %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>🗓️ Engagement period</h2></div><div class="card-body">
+    {% if pay.start and pay.end %}
+      <div class="duration-big">{{ pay.duration }}</div>
+      <p class="muted">{{ pay.start | dmy }} → {{ pay.end | dmy }} · {{ pay.days_total }} days in total</p>
+      <progress class="lg" value="{{ pay.elapsed_pct }}" max="100" aria-label="Time completed"></progress>
+      <p class="small muted">{{ pay.elapsed_pct }}% completed{% if pay.days_left %} · {{ pay.days_left }} day{{ "s" if pay.days_left != 1 }} left{% endif %}</p>
+    {% elif pay.start %}
+      <div class="duration-big">Since {{ pay.start | dmy }}</div>
+      <p class="muted">No end date set (open-ended).{% if admin %} Set an expected end date on the Work tab.{% endif %}</p>
+    {% else %}<p class="muted">Start date not set yet.</p>{% endif %}
+  </div></section>
+  <section class="card"><div class="card-head"><h2>💰 Pay summary</h2></div><div class="card-body">
+    <dl class="kv kv-tight">
+      <dt>Monthly salary</dt><dd>{% if pay.monthly_salary %}<strong>₹ {{ pay.monthly_salary | inr }}</strong>{% else %}<span class="muted">Not on a monthly salary</span>{% endif %}</dd>
+      {% if pay.salary_total is not none and pay.monthly_salary %}<dt>Salary for the period</dt><dd>₹ {{ pay.salary_total | inr(0) }} <span class="small muted">({{ pay.duration }})</span></dd>{% endif %}
+      {% for t, amt in pay.fees_by_type.items() %}<dt>{{ TYPE_LABEL.get(t, t) }} payments</dt><dd>₹ {{ amt | inr }}</dd>{% endfor %}
+      <dt class="total-row">Total payable</dt><dd class="total-row"><strong>₹ {{ pay.total_payable | inr }}</strong></dd>
+      <dt>Paid so far</dt><dd class="money-in">₹ {{ pay.paid | inr }}</dd>
+      <dt>Balance</dt><dd class="{{ 'money-pending' if pay.balance > 0 }}">₹ {{ pay.balance | inr }}</dd>
+    </dl>
+    <p class="small muted">Salary for the period is an estimate (part-months pro-rated). Payslips show the exact amounts.</p>
+  </div></section>
+</div>
+<section class="card"><div class="card-head"><h2>Workshop, event &amp; project payments</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Assignment</th><th>Type</th><th>Dates</th><th>Role</th><th class="num">Agreed fee</th><th class="num">Paid</th><th class="num">Balance</th></tr></thead>
+    <tbody>{% for f in pay.fees %}
+      <tr><td><strong>{{ f.title }}</strong><div class="small faint">{{ f.code }}{% if f.section_title %} · {{ f.section_title }}{% endif %}</div></td>
+        <td>{{ f.type | capitalize }}</td>
+        <td class="small nowrap">{{ f.start_date | dmy or "—" }}{% if f.end_date and f.end_date != f.start_date %} – {{ f.end_date | dmy }}{% endif %}{% if f.start_date and f.end_date %}<div class="faint">{{ duration_label(f.start_date, f.end_date) }}</div>{% endif %}</td>
+        <td>{{ f.role | humanize }}</td>
+        <td class="num">{{ ("₹ " ~ (f.agreed_fee | inr)) if f.agreed_fee else "—" }}</td>
+        <td class="num money-in">{{ ("₹ " ~ (f.paid | inr)) if f.paid else "—" }}</td>
+        <td class="num nowrap">{% if f.agreed_fee %}₹ {{ ([f.agreed_fee - f.paid, 0] | max) | inr }}{% else %}—{% endif %}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No assignments yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endmacro %}

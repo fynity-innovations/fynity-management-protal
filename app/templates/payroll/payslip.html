@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% from "engagements/_macros.html" import rupees %}
+{% from "components/mail_history.html" import mail_history %}
+{% block title %}Payslip · {{ emp.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ emp.full_name }} · {{ p.period_start.strftime("%B %Y") }}</h1>
+  <p>{{ p.payslip_no or "Draft" }} · {{ status({"draft": "deactivated", "published": "upcoming", "paid": "paid", "void": "cancelled"}[p.status], p.status | capitalize) }}
+    {% if p.void_reason %} — {{ p.void_reason }}{% endif %}</p></div>
+  <div class="filters"><a class="btn" href="{{ url_for('payroll.payslip_pdf', ps_id=p.id) }}" target="_blank" rel="noopener">{{ "Preview PDF" if p.status == "draft" else "View PDF" }}</a>
+    {% if p.status in ("published", "paid") %}<a class="btn btn-primary" href="{{ url_for('mail.compose', payslip_id=p.id) }}">✉ Email payslip</a>{% endif %}
+    {% if p.payroll_run_id %}<a class="btn" href="{{ url_for('payroll.run', run_id=p.payroll_run_id) }}">Back to month</a>{% endif %}</div></div>
+<div class="card"><div class="card-body payslip-sum">
+  <span>Gross <strong>{{ rupees(p.gross_earnings, 2) }}</strong></span><span>Deductions <strong>{{ rupees(p.total_deductions, 2) }}</strong></span>
+  <span>Net pay <strong class="grad-text">{{ rupees(p.net_pay, 2) }}</strong></span><span class="muted small">{{ p.net_pay_in_words }}</span></div></div>
+
+{% if p.status == "draft" %}
+<section class="card"><div class="card-head"><h2>Adjust this month</h2></div><div class="card-body">
+  <form method="post" class="form">{{ empty.hidden_tag() }}
+    <div class="amount-grid">{% for c in comps %}
+      <div class="field"><label for="c-{{ c.code }}">{{ c.name }} <span class="faint small">{{ c.kind }}</span></label>
+        <input id="c-{{ c.code }}" name="c-{{ c.code }}" inputmode="decimal" value="{{ lines.get(c.code, '') }}"></div>{% endfor %}</div>
+    <div class="grid grid-3">
+      <div class="field"><label for="paid_days">Paid days</label><input id="paid_days" name="paid_days" value="{{ p.paid_days | qty if p.paid_days is not none else '' }}"></div>
+      <div class="field"><label for="lop_days">Loss-of-pay days</label><input id="lop_days" name="lop_days" value="{{ p.lop_days | qty }}"></div>
+      <div class="field"><label for="payment_date">Pay date (for publishing)</label><input id="payment_date" type="date" name="payment_date"></div>
+    </div>
+    <div class="form-actions">
+      <button class="btn" name="action" value="save">Save draft</button>
+      <button class="btn btn-primary" name="action" value="publish" data-confirm="Publish? The payslip is frozen and the employee can see it.">Publish to employee</button>
+    </div>
+  </form></div></section>
+{% elif p.status == "published" %}
+<section class="card"><div class="card-head"><h2>Mark salary paid</h2></div><div class="card-body">
+  <div class="pay-to">
+    {% if pay_to %}
+      <div><div class="small muted">Transfer {{ p.net_pay | inr }} to</div>
+        <strong>{{ pay_to.account_holder }}</strong> · {{ pay_to.bank_name }}{% if pay_to.branch %}, {{ pay_to.branch }}{% endif %}
+        <div class="masked">A/c XXXXXX{{ pay_to.account_last4 }} · IFSC {{ pay_to.ifsc }}</div></div>
+      <form method="post" action="{{ url_for('employees.reveal', emp_id=emp.id, what='bank') }}" class="inline">{{ empty.hidden_tag() }}
+        <input type="hidden" name="next" value="{{ url_for('payroll.payslip', ps_id=p.id) }}">
+        <button class="btn btn-sm" data-confirm="Show the full account number for this transfer? The view is recorded in the activity log.">Show full account number</button></form>
+    {% else %}<span class="muted">No bank account on file for {{ emp.full_name }} — add it from their profile (Edit details).</span>{% endif %}
+  </div>
+  <form method="post" class="inline-add">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="pay">
+    <div class="field"><label for="paid_on">Paid on</label><input id="paid_on" type="date" name="paid_on" value="{{ (p.payment_date or today).isoformat() }}" required></div>
+    <div class="field"><label for="bank_account_id">From account</label><select id="bank_account_id" name="bank_account_id">{% for v, l in banks %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="payment_method">Method</label><select id="payment_method" name="payment_method">{% for v, l in methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="reference_no">Reference (UTR)</label><input id="reference_no" name="reference_no"></div>
+    <button class="btn btn-primary" type="submit">Mark paid</button>
+  </form></div></section>
+{% endif %}
+{% if p.status in ("draft", "published") %}
+<section class="card"><div class="card-body"><form method="post" class="inline-add">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="void">
+  <div class="field"><label for="reason">Void reason</label><input id="reason" name="reason" required></div>
+  <button class="btn btn-danger" data-confirm="Void this payslip?">Void payslip</button></form></div></section>
+{% endif %}
+{% if p.status in ("published", "paid") %}{{ mail_history(mails, url_for('mail.compose', payslip_id=p.id), "Emails") }}{% endif %}
+{% endblock %}

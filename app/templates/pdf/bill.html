@@ -1,0 +1,104 @@
+{#
+  Bill / Payment Voucher PDF — new design in the invoice's style (orange headers).
+  Internal record of a vendor bill: what was bought, from whom, for which engagement, and how it was paid.
+#}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bill {{ bill.bill_ref }}</title>
+<style>
+{% include "pdf/_base.css" %}
+:root { --accent: #ED7D31; --soft: #FCE4D6; }
+.head { margin-top: 14px; display: flex; justify-content: space-between; align-items: flex-start; }
+.company .name { font-size: 12.5pt; font-weight: 700; margin-bottom: 2px; }
+.doc-title { text-align: right; }
+.doc-title h1 { font-size: 16pt; margin: 0 0 2px; }
+.badge { display: inline-block; margin-top: 4px; padding: 1px 8px; border: 1px solid #222; font-size: 9pt; font-weight: 700; }
+.badge.paid { background: #d9f2dd; } .badge.partially_paid, .badge.unpaid { background: #fff1c2; } .badge.cancelled { background: #f8d0d0; }
+
+.two { display: flex; gap: 10mm; margin-top: 22px; }
+.two > div { flex: 1; }
+.label { font-weight: 700; margin-bottom: 3px; }
+
+table.grid { border-collapse: collapse; width: 100%; margin-top: 16px; }
+table.grid th, table.grid td { border: 1px solid #222; padding: 3px 7px; text-align: left; vertical-align: top; }
+table.grid thead th { background: var(--accent); }
+table.grid td.k { font-weight: 700; width: 36%; }
+table.grid tr.total td { font-weight: 700; background: var(--soft); }
+.sign { margin-top: 46px; display: flex; justify-content: space-between; }
+.sign div { width: 45%; border-top: 1px solid #555; padding-top: 4px; text-align: center; font-size: 9.5pt; }
+.footer-note { margin-top: 24px; text-align: center; font-size: 9.5pt; }
+</style>
+</head>
+<body>
+{% include "pdf/_logo.html" %}
+
+<div class="head">
+  <div class="company">
+    <p class="name">{{ company.legal_name | upper }}</p>
+    {% for line in company.address_lines %}<p>{{ line }}</p>{% endfor %}
+    <p>{{ company.emails[0] }} · {{ company.phone }}</p>
+  </div>
+  <div class="doc-title">
+    <h1>BILL VOUCHER</h1>
+    <p><span class="b">Bill Ref:</span> {{ bill.bill_ref }}</p>
+    <p><span class="b">Vendor Bill No:</span> {{ bill.vendor_bill_no or "—" }}</p>
+    <p><span class="b">Bill Date:</span> {{ bill.bill_date | dmy }}</p>
+    {% if bill.due_date %}<p><span class="b">Due Date:</span> {{ bill.due_date | dmy }}</p>{% endif %}
+    <span class="badge {{ bill.status }}">{{ bill.status | replace("_", " ") | upper }}</span>
+  </div>
+</div>
+
+<div class="two">
+  <div>
+    <p class="label">Vendor / Supplier:</p>
+    <p class="b">{{ bill.vendor.name }}</p>
+    {% if bill.vendor.address %}<p>{{ bill.vendor.address }}</p>{% endif %}
+    {% if bill.vendor.email %}<p>Email: {{ bill.vendor.email }}</p>{% endif %}
+    {% if bill.vendor.phone %}<p>Phone: {{ bill.vendor.phone }}</p>{% endif %}
+    {% if bill.vendor.gstin %}<p>GSTIN: {{ bill.vendor.gstin }}</p>{% endif %}
+    {% if bill.vendor.pan %}<p>PAN: {{ bill.vendor.pan }}</p>{% endif %}
+  </div>
+  <div>
+    <p class="label">Booked Against:</p>
+    <p><span class="b">Category:</span> {{ bill.category_name }}</p>
+    {% if bill.engagement %}<p><span class="b">{{ bill.engagement.type | title }}:</span> {{ bill.engagement.code }} – {{ bill.engagement.title }}</p>
+    {% else %}<p><span class="b">Engagement:</span> General / Overhead</p>{% endif %}
+  </div>
+</div>
+
+<table class="grid">
+  <thead><tr><th>Description</th><th class="num" style="width:24%">Amount (<span class="rupee">₹</span>)</th></tr></thead>
+  <tbody>
+    <tr><td>{{ bill.description }}</td><td class="num">{{ bill.amount_before_tax | inr }}</td></tr>
+    {% if bill.tax_amount %}<tr><td class="k">Tax (GST)</td><td class="num">{{ bill.tax_amount | inr }}</td></tr>{% endif %}
+    <tr class="total"><td>Bill Total</td><td class="num">{{ bill.total_amount | inr }}</td></tr>
+    {% if bill.tds_amount %}<tr><td class="k">Less: TDS withheld</td><td class="num">− {{ bill.tds_amount | inr }}</td></tr>{% endif %}
+    <tr><td class="k">Paid to Date</td><td class="num">{{ bill.paid_amount | inr }}</td></tr>
+    <tr class="total"><td>Balance Payable</td><td class="num">{{ bill.balance | inr }}</td></tr>
+  </tbody>
+</table>
+<p style="margin-top:6px"><span class="b">Amount in words:</span> {{ bill.total_amount | words }}</p>
+
+{% if bill.payments %}
+<table class="grid">
+  <thead><tr><th>Paid On</th><th>Paid From</th><th>Method</th><th>Reference</th><th class="num">Amount (<span class="rupee">₹</span>)</th></tr></thead>
+  <tbody>
+  {% for p in bill.payments %}
+    <tr><td>{{ p.date | dmy }}</td><td>{{ p.paid_from }}</td><td>{{ p.method }}</td><td>{{ p.reference_no or "—" }}</td><td class="num">{{ p.amount | inr }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+{% if bill.notes %}<p style="margin-top:12px"><span class="b">Notes:</span> {{ bill.notes }}</p>{% endif %}
+
+<div class="sign">
+  <div>Prepared by: {{ bill.created_by_name }}</div>
+  <div>Approved by: {{ bill.approved_by_name or "" }}</div>
+</div>
+
+<p class="footer-note">Internal record generated by the Fynity Management Portal. Vendor's original bill is attached in the portal.</p>
+</body>
+</html>

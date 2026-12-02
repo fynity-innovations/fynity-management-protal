@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% block title %}Applications{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Applications</h1><p>Any one administrator can approve. If two open the same application, only the first decision counts.</p></div>
+  <a class="btn" href="{{ url_for('employees.index') }}">Back to employees</a></div>
+<div class="subnav">
+  {% for v, l in [("pending_approval", "Waiting"), ("draft", "Not submitted yet"), ("approved", "Approved"), ("rejected", "Rejected")] %}
+    <a class="btn btn-sm {{ 'btn-primary' if status == v }}" href="{{ url_for('employees.applications', status=v) }}">{{ l }}</a>
+  {% endfor %}
+</div>
+<section class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Applicant</th><th>Applying as</th><th>Submitted</th><th>Status</th></tr></thead>
+  <tbody>
+  {% for a in rows %}{% set fd = a.form_data or {} %}
+    <tr><td><a href="{{ url_for('employees.application', app_id=a.id) }}"><strong>{{ fd.get("full_name") or a.email }}</strong></a><div class="small muted">{{ a.email }}</div></td>
+      <td class="small">{{ (fd.get("employee_type") or "") | capitalize }} {{ ("· " ~ fd.get("designation")) if fd.get("designation") else "" }}</td>
+      <td class="small nowrap">{{ a.submitted_at | ist or "—" }}</td>
+      <td>{{ status({"pending_approval": "pending", "approved": "approved", "rejected": "rejected"}.get(a.status, "deactivated"),
+                    {"pending_approval": "Waiting", "approved": "Approved", "rejected": "Rejected", "draft": "Draft"}.get(a.status)) }}</td></tr>
+  {% else %}<tr><td colspan="4" class="empty">Nothing here.</td></tr>{% endfor %}
+  </tbody>
+</table></div></section>
+{% endblock %}

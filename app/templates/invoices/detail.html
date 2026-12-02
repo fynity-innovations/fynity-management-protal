@@ -1,0 +1,121 @@
+{% extends "layouts/app.html" %}
+{% from "components/mail_history.html" import mail_history %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% from "invoices/_status.html" import inv_status %}
+{% block title %}{{ inv.invoice_no or "Draft invoice" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ inv.invoice_no or "Draft invoice" }} {{ inv_status(inv.status, bal.is_overdue) }}</h1>
+    <p>{{ series[inv.series_code] }} invoice · {{ inv.bill_to_name }}
+      {% if eng %} · <a href="{{ url_for(eng_ep[eng.type] ~ '.detail', eng_id=eng.id) }}">{{ eng.code }}</a>{% endif %}
+      {% if phase %} · {{ phase.name }}{% endif %}{% if section %} · section {{ section.title }}{% elif eng and eng.type == "workshop" and inv.layout == "workshop" %} · overall workshop{% endif %}{% if inv.source == "imported" %} · imported{% endif %}</p>
+  </div>
+  <div class="filters">
+    <a class="btn" href="{{ url_for('invoices.pdf', inv_id=inv.id) }}" target="_blank" rel="noopener">{{ "Preview PDF" if inv.status == "draft" else "View PDF" }}</a>
+    {% if inv.status != "draft" %}<a class="btn" href="{{ url_for('invoices.pdf', inv_id=inv.id, download=1) }}">Download</a>{% endif %}
+    {% if inv.status == "draft" %}
+      <a class="btn" href="{{ url_for('invoices.form', inv_id=inv.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('invoices.issue', inv_id=inv.id) }}" class="inline">{{ empty.hidden_tag() }}
+        <button class="btn btn-primary" data-confirm="Issue this invoice? It gets the next number and can no longer be edited.">Issue invoice</button></form>
+    {% elif inv.status in ("issued", "partially_paid") %}
+      <a class="btn btn-primary" href="{{ url_for('invoices.receive', inv_id=inv.id) }}">Record payment</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Invoice total</div><div class="value sm">{{ rupees(inv.total_amount, 2) }}</div>
+    <div class="stat-sub"><span>{{ inv.amount_in_words }}</span></div></div>
+  <div class="card stat"><div class="label">Received</div><div class="value sm money-in">{{ rupees(bal.amount_received, 2) }}</div>
+    <progress class="money" value="{{ bal.amount_received }}" max="{{ inv.total_amount if inv.total_amount > 0 else 1 }}" aria-label="Paid share"></progress></div>
+  <div class="card stat"><div class="label">Balance due</div><div class="value sm {{ 'money-pending' if bal.balance_due > 0 and inv.status != 'cancelled' }}">{{ rupees(bal.balance_due if inv.status != "cancelled" else 0, 2) }}</div></div>
+  <div class="card stat"><div class="label">Dates</div><div class="value sm">{{ inv.invoice_date | dmy }}</div>
+    <div class="stat-sub"><span>Due {{ inv.due_date | dmy or "—" }}</span></div></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Billed to</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        {% if inv.bill_to_attention %}<dt>Attention</dt><dd>{{ inv.bill_to_attention }}</dd>{% endif %}
+        <dt>Name</dt><dd>{{ inv.bill_to_name }}</dd>
+        {% if inv.bill_to_contact %}<dt>Contact</dt><dd>{{ inv.bill_to_contact }}</dd>{% endif %}
+        <dt>Address</dt><dd>{% for l in (inv.bill_to_address or "—").splitlines() %}{{ l }}<br>{% endfor %}</dd>
+        <dt>Email · phone</dt><dd>{{ inv.bill_to_email or "—" }} · {{ inv.bill_to_phone or "—" }}</dd>
+        {% if inv.bill_to_gstin %}<dt>GSTIN</dt><dd class="code">{{ inv.bill_to_gstin }}</dd>{% endif %}
+        {% if inv.reference_no %}<dt>Client reference</dt><dd>{{ inv.reference_no }}</dd>{% endif %}
+      </dl>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Lines</h2></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Description</th><th class="num">Qty</th><th class="num">Rate</th><th class="num">Amount</th></tr></thead>
+      <tbody>
+      {% for it in inv.line_items %}
+        <tr><td>{{ it.description }}</td><td class="num">{{ it.quantity | qty }}</td><td class="num">{{ it.rate | inr }}</td><td class="num">{{ (it.quantity * it.rate) | inr }}</td></tr>
+      {% endfor %}
+      {% if inv.discount_amount %}<tr><td colspan="3">Discount</td><td class="num">−{{ inv.discount_amount | inr }}</td></tr>{% endif %}
+      {% if inv.cgst_amount %}<tr><td colspan="3">CGST</td><td class="num">{{ inv.cgst_amount | inr }}</td></tr>
+        <tr><td colspan="3">SGST</td><td class="num">{{ inv.sgst_amount | inr }}</td></tr>{% endif %}
+      {% if inv.igst_amount %}<tr><td colspan="3">IGST</td><td class="num">{{ inv.igst_amount | inr }}</td></tr>{% endif %}
+      {% if inv.round_off %}<tr><td colspan="3">Round off</td><td class="num">{{ inv.round_off | inr }}</td></tr>{% endif %}
+      <tr class="totals-row"><td colspan="3">Total</td><td class="num">{{ rupees(inv.total_amount, 2) }}</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+</div>
+
+{% if inv.status not in ("draft",) %}
+<section class="card">
+  <div class="card-head"><h2>Payments against this invoice</h2>
+    {% if inv.status in ("issued", "partially_paid") %}<a class="btn btn-sm btn-primary" href="{{ url_for('invoices.receive', inv_id=inv.id) }}">Record payment</a>{% endif %}</div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Receipt</th><th>Date</th><th class="num">Amount</th><th>Method · reference</th><th>Ledger</th></tr></thead>
+    <tbody>
+    {% for r in receipts %}
+      <tr class="{{ 'reversed' if r.status == 'reversed' }}"><td class="code">{{ r.receipt_no }}</td><td>{{ r.received_date | dmy }}</td>
+        <td class="num">{{ rupees(r.amount, 2) }}</td><td class="small">{{ r.payment_method }}{% if r.reference_no %} · {{ r.reference_no }}{% endif %}</td>
+        <td class="small">{{ r.txn_no or ("Before the portal" if r.payment_method == "Imported" else "") }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No payments yet.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<div class="grid grid-2">
+  {% if inv.status in ("issued", "partially_paid", "paid") %}
+  {{ mail_history(mails, url_for('mail.compose', invoice_id=inv.id), "Emails to the client") }}
+  {% endif %}
+
+  <section class="card">
+    <div class="card-head"><h2>{{ "Cancel invoice" if inv.status != "draft" else "Delete draft" }}</h2></div>
+    <div class="card-body">
+      {% if inv.status == "draft" %}
+        <form method="post" action="{{ url_for('invoices.delete', inv_id=inv.id) }}">{{ empty.hidden_tag() }}
+          <button class="btn btn-danger" data-confirm="Delete this draft?">Delete draft</button></form>
+      {% elif inv.status == "cancelled" %}
+        <p>Cancelled {{ inv.cancelled_at | ist }} — {{ inv.cancel_reason }}</p>
+      {% else %}
+        <p class="small muted">The number stays used and the invoice stays on record. Payments must be reversed first.</p>
+        <form method="post" action="{{ url_for('invoices.cancel', inv_id=inv.id) }}" class="form">
+          {{ cancel_form.hidden_tag() }}{{ field(cancel_form.reason) }}
+          <div class="form-actions"><button class="btn btn-danger" data-confirm="Cancel {{ inv.invoice_no }}?">Cancel invoice</button></div>
+        </form>
+      {% endif %}
+    </div>
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>History</h2></div>
+  <div class="card-body"><ul class="timeline">
+    {% for log in history %}<li>{{ log.actor_name or "System" }} · {{ log.action | humanize | lower }} <span class="small faint">{{ log.occurred_at | ist }}</span>
+      {% if log.reason %}<div class="small">Reason: {{ log.reason }}</div>{% endif %}</li>
+    {% else %}<li>No history.</li>{% endfor %}
+  </ul></div>
+</section>
+{% endblock %}

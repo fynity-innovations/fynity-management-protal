@@ -1,0 +1,18 @@
+{% extends "layouts/survey.html" %}
+{% block title %}Acknowledge{% endblock %}
+{% block card %}
+<div class="pub-card pub-center">
+  {% if log.acknowledged_at %}
+    <div class="pub-check" aria-hidden="true">✓</div>
+    <h1>Thank you!</h1>
+    <p>You acknowledged “{{ log.subject }}” on {{ log.acknowledged_at | ist }}.</p>
+    <p class="small muted">The Fynity team has been informed. You can close this page.</p>
+  {% else %}
+    <h1>Acknowledge receipt</h1>
+    <p>Please confirm you have received and read:</p>
+    <p class="pub-subject">“{{ log.subject }}”</p>
+    <form method="post">{{ empty.hidden_tag() }}
+      <button class="btn btn-primary btn-lg" type="submit">✓ Yes, I acknowledge</button></form>
+  {% endif %}
+</div>
+{% endblock %}

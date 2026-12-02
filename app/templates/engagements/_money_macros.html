@@ -1,0 +1,59 @@
+{# Money building blocks shared by the Overview and Centres tabs. Values come from services/centres.summary(). #}
+
+{% macro signed(v, cls="") -%}
+{%- if v is not none and v < 0 -%}<span class="nowrap money-out {{ cls }}">−₹ {{ (-v) | inr(0) }}</span>
+{%- else -%}<span class="nowrap {{ cls }}">₹ {{ (v or 0) | inr(0) }}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro pct_of(part, whole) -%}{{ ((part / whole * 100) | round(1)) if whole else 0 }}{%- endmacro %}
+
+{# Thin bar: how much of the budget the client has paid #}
+{% macro collect_bar(received, budget) -%}
+{%- set p = ([((received / budget * 100) if budget else 0), 100] | min) | round(2) -%}
+<svg class="minibar" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{{ p | round(1) }}% collected">
+  <rect class="track" x="0" y="0" width="100" height="6" rx="3"/>{% if p > 0 %}<rect class="seg-in" x="0" y="0" width="{{ p }}" height="6" rx="3"/>{% endif %}
+</svg>
+{%- endmacro %}
+
+{# Where the budget goes: paid · still to pay · expected profit (or over budget) #}
+{% macro split_bar(t) %}
+{%- set base = [t.budget, t.expected_cost] | max -%}
+{%- set profit = [t.expected_profit, 0] | max -%}
+<div class="splitbar-wrap">
+  {%- set w1 = ((t.paid / base * 100) if base else 0) | round(3) -%}
+  {%- set w2 = ((t.still_to_pay / base * 100) if base else 0) | round(3) -%}
+  {%- set w3 = ((profit / base * 100) if base else 0) | round(3) -%}
+  <svg class="splitbar" viewBox="0 0 100 10" preserveAspectRatio="none" role="img"
+       aria-label="Paid {{ t.paid | inr(0) }}, still to pay {{ t.still_to_pay | inr(0) }}, expected profit {{ t.expected_profit | inr(0) }}">
+    <rect class="track" x="0" y="0" width="100" height="10"/>
+    {% if w1 %}<rect class="seg-paid" x="0" y="0" width="{{ w1 }}" height="10"/>{% endif %}
+    {% if w2 %}<rect class="seg-due" x="{{ w1 }}" y="0" width="{{ w2 }}" height="10"/>{% endif %}
+    {% if w3 %}<rect class="seg-profit" x="{{ w1 + w2 }}" y="0" width="{{ w3 }}" height="10"/>{% endif %}
+  </svg>
+  <ul class="legend">
+    <li><i class="dot seg-paid"></i>Paid <strong>₹ {{ t.paid | inr(0) }}</strong> <span>{{ pct_of(t.paid, t.budget) }}%</span></li>
+    <li><i class="dot seg-due"></i>Still to pay <strong>₹ {{ t.still_to_pay | inr(0) }}</strong> <span>{{ pct_of(t.still_to_pay, t.budget) }}%</span></li>
+    <li><i class="dot seg-profit"></i>Expected profit <strong>{{ signed(t.expected_profit) }}</strong> <span>{{ pct_of(t.expected_profit, t.budget) }}%</span></li>
+  </ul>
+</div>
+{% endmacro %}
+
+{# The six headline numbers #}
+{% macro money_strip(t, budget_hint="") %}
+<div class="money-strip">
+  <div class="ms"><div class="label">Budget</div><div class="value">₹ {{ t.budget | inr(0) }}</div>
+    {% if budget_hint %}<div class="ms-sub">{{ budget_hint }}</div>{% endif %}</div>
+  <div class="ms"><div class="label">Received</div><div class="value money-in">₹ {{ t.received | inr(0) }}</div>
+    {{ collect_bar(t.received, t.budget) }}
+    <div class="ms-sub">{{ pct_of(t.received, t.budget) }}% collected{% if t.pending > 0 %} · <span class="money-pending">₹ {{ t.pending | inr(0) }} due</span>{% endif %}</div></div>
+  <div class="ms"><div class="label">Paid so far</div><div class="value">₹ {{ t.paid | inr(0) }}</div>
+    <dl class="ms-kv"><dt>Salaries</dt><dd>₹ {{ t.salary | inr(0) }}</dd><dt>Trainers</dt><dd>₹ {{ t.trainer | inr(0) }}</dd>
+      <dt>Other</dt><dd>₹ {{ (t.fynity + t.other) | inr(0) }}</dd></dl></div>
+  <div class="ms"><div class="label">Still to pay</div><div class="value {{ 'money-pending' if t.still_to_pay > 0 }}">₹ {{ t.still_to_pay | inr(0) }}</div>
+    <dl class="ms-kv"><dt>Salaries</dt><dd>₹ {{ t.pending_salary | inr(0) }}</dd><dt>Fees</dt><dd>₹ {{ t.fees_due | inr(0) }}</dd></dl></div>
+  <div class="ms ms-hero"><div class="label">Expected profit</div><div class="value {{ 'money-in' if t.expected_profit >= 0 }}">{{ signed(t.expected_profit) }}</div>
+    <div class="ms-sub">{{ pct_of(t.expected_profit, t.budget) }}% margin</div></div>
+  <div class="ms"><div class="label">Actual profit</div><div class="value {{ 'money-in' if t.actual_profit >= 0 }}">{{ signed(t.actual_profit) }}</div>
+    <div class="ms-sub">{% if t.settled %}<span class="pill pill-success">Final</span>{% else %}<span class="pill pill-muted">So far</span> received − paid{% endif %}</div></div>
+</div>
+{% endmacro %}

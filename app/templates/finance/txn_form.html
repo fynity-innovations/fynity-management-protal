@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% block title %}New transaction{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>New ledger entry</h1>
+    <p>For money not tied to a client payment — founder contributions, office costs, bank charges. Client payments are recorded from their project or workshop.</p></div>
+  <a class="btn" href="{{ url_for('finance.index') }}">Cancel</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    {% if duplicate_of %}
+    <div class="callout" role="alert">
+      <h3>This reference is already recorded</h3>
+      <p>{{ duplicate_of }} has the same payment reference. Posting again would count it twice.</p>
+      {{ checkbox(form.confirm_duplicate_reference) }}
+    </div>
+    {% endif %}
+    <div class="grid grid-3">
+      {{ field(form.direction) }}
+      {{ field(form.category_id, help="Choose a category matching the direction (In · / Out ·).") }}
+      {{ field(form.amount) }}
+      {{ field(form.txn_date) }}
+      {{ field(form.bank_account_id) }}
+      {{ field(form.payment_method) }}
+      {{ field(form.description, cls="span-2") }}
+      {{ field(form.reference_no) }}
+      {{ field(form.counterparty_name) }}
+      {{ field(form.engagement_id, cls="span-2") }}
+    </div>
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Post entry</button></div>
+</form>
+{% endblock %}

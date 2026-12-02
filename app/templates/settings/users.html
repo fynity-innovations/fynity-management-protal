@@ -1,0 +1,67 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% block title %}Users & access{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Users &amp; access</h1>
+    <p>All administrators have identical rights. Employee accounts are created when an application is approved.</p>
+  </div>
+  <div class="filters">
+    <a class="btn btn-sm {{ 'btn-primary' if not role }}" href="{{ url_for('settings.users') }}">All</a>
+    <a class="btn btn-sm {{ 'btn-primary' if role == 'admin' }}" href="{{ url_for('settings.users', role='admin') }}">Administrators</a>
+    <a class="btn btn-sm {{ 'btn-primary' if role == 'employee' }}" href="{{ url_for('settings.users', role='employee') }}">Employees</a>
+  </div>
+</div>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th class="actions-h">Actions</th></tr></thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td><strong>{{ u.full_name }}</strong><div class="small muted">{{ u.email }}</div></td>
+          <td>{{ status(u.role, "Administrator" if u.role == "admin" else "Employee") }}</td>
+          <td>{{ status(u.status, "Awaiting password set-up" if u.status == "pending_setup" else None) }}
+              {% if u.locked_until and u.locked_until > now_utc %}<div class="small" >{{ status("suspended", "Locked") }}</div>{% endif %}</td>
+          <td class="small muted nowrap">{{ u.last_login_at | ist or "Never" }}</td>
+          <td>
+            <div class="actions">
+              <a class="btn btn-sm" href="{{ url_for('settings.edit_user', user_id=u.id) }}">Edit</a>
+              {% if u.status in ("active", "pending_setup") %}
+                <form method="post" action="{{ url_for('settings.send_link', user_id=u.id) }}" class="inline">
+                  {{ empty.hidden_tag() }}
+                  <button class="btn btn-sm">{{ "Send set-up link" if u.status == "pending_setup" else "Send reset link" }}</button>
+                </form>
+                {% if u.id != current_user.id %}
+                <details class="inline-form">
+                  <summary class="btn btn-sm btn-danger">Deactivate</summary>
+                  <div class="pop">
+                    <form method="post" action="{{ url_for('settings.deactivate_user', user_id=u.id) }}" class="form">
+                      {{ reason_form.hidden_tag() }}
+                      <div class="field">
+                        <label for="reason-{{ u.id }}">Reason (kept in the activity log)</label>
+                        <textarea id="reason-{{ u.id }}" name="reason" required maxlength="500"></textarea>
+                      </div>
+                      <button class="btn btn-sm btn-danger" data-confirm="Deactivate {{ u.full_name }}? They will be signed out everywhere.">Deactivate</button>
+                    </form>
+                  </div>
+                </details>
+                {% endif %}
+              {% else %}
+                <form method="post" action="{{ url_for('settings.reactivate_user', user_id=u.id) }}" class="inline">
+                  {{ empty.hidden_tag() }}<button class="btn btn-sm">Reactivate</button>
+                </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No users.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

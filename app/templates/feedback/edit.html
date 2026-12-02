@@ -1,0 +1,99 @@
+{% extends "layouts/app.html" %}
+{% block title %}{{ "Edit " ~ form.title if form else "New feedback form" }}{% endblock %}
+{% macro qcard(i, q) %}
+<div class="q-card" data-q>
+  <input type="hidden" name="q-{{ i }}-id" value="{{ q.id or '' }}">
+  <input type="hidden" name="q-{{ i }}-delete" value="0" data-q-delete>
+  <div class="q-head">
+    <span class="q-num" data-q-num>{{ loop_index if loop_index is defined else "" }}</span>
+    <input class="q-label" name="q-{{ i }}-label" value="{{ q.label or '' }}" placeholder="Type the question" maxlength="300" aria-label="Question">
+    <select name="q-{{ i }}-kind" data-q-kind aria-label="Answer type">
+      {% for k, l in kinds.items() %}<option value="{{ k }}" {{ "selected" if q.kind == k }}>{{ l }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="q-options" data-q-options-wrap>
+    <textarea name="q-{{ i }}-options" rows="3" placeholder="One option per line" aria-label="Options">{{ (q.options or []) | join("\n") }}</textarea>
+  </div>
+  <input class="q-help" name="q-{{ i }}-help" value="{{ q.help or '' }}" placeholder="Help text (optional)" maxlength="300" aria-label="Help text">
+  <div class="q-foot">
+    <label class="q-check"><input type="checkbox" name="q-{{ i }}-required" value="y" {{ "checked" if q.required }}> Required</label>
+    <label class="q-check" data-q-overall-wrap><input type="radio" name="overall" value="{{ i }}" {{ "checked" if q.is_overall }}> Headline rating <span class="faint">(shown as the overall score)</span></label>
+    <span class="q-tools">
+      <button type="button" class="icon-btn" data-q-move="up" title="Move up" aria-label="Move up">↑</button>
+      <button type="button" class="icon-btn" data-q-move="down" title="Move down" aria-label="Move down">↓</button>
+      <button type="button" class="icon-btn danger" data-q-remove title="Remove question" aria-label="Remove question">✕</button>
+    </span>
+  </div>
+</div>
+{% endmacro %}
+
+{% block content %}
+{% if chooser %}
+<div class="page-head"><div><h1>Create feedback form</h1><p>What is this feedback about?</p></div>
+  <a class="btn" href="{{ url_for('feedback.index') }}">Cancel</a></div>
+<div class="choose-grid">
+  {% for key, label, hint, icon in [
+      ("trainer", "A trainer", "Students rate a trainer's teaching", "🧑‍🏫"),
+      ("workshop", "A workshop", "Participants rate the workshop", "🛠️"),
+      ("program", "A program", "Fellows rate the program / a centre", "🎓"),
+      ("event", "An event", "Attendees rate the event", "🎤"),
+      ("project", "A project", "The client rates our delivery", "💼"),
+      ("company", "Fynity Innovations", "Clients or partners rate us overall", "⭐")] %}
+    <a class="card choose-card" href="{{ url_for('feedback.edit', target_type=key, engagement_id=request.args.get('engagement_id'), employee_id=request.args.get('employee_id')) }}">
+      <span class="choose-ico" aria-hidden="true">{{ icon }}</span><strong>{{ label }}</strong><span class="small muted">{{ hint }}</span></a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="page-head">
+  <div><h1>{{ "Edit form" if form else "New feedback form" }}</h1>
+    <p>About: <strong>{{ targets[target] }}</strong>{% if not form %} · <a href="{{ url_for('feedback.edit') }}">change</a>{% endif %}</p></div>
+  <a class="btn" href="{{ url_for('feedback.results', form_id=form.id) if form else url_for('feedback.index') }}">Cancel</a>
+</div>
+<form method="post" novalidate>
+  {{ empty.hidden_tag() }}<input type="hidden" name="target_type" value="{{ target }}">
+  <div class="builder-grid">
+    <div>
+      <section class="card fb-title-card"><div class="card-body form">
+        <input class="fb-title-input" name="title" value="{{ values.title or '' }}" placeholder="Form title, e.g. Python workshop – trainer feedback" maxlength="200" aria-label="Form title">
+        <textarea name="intro" rows="2" placeholder="A short note shown at the top of the form (optional)" aria-label="Introduction">{{ values.intro or '' }}</textarea>
+      </div></section>
+
+      <div data-qbuilder data-next="{{ questions | length }}">
+        <div data-q-list>
+          {% for q in questions %}{% set loop_index = loop.index %}{{ qcard(loop.index0, q) }}{% endfor %}
+        </div>
+        <template data-q-template>{{ qcard("__i__", {"kind": "rating", "required": True}) }}</template>
+        <button type="button" class="btn add-q" data-q-add>+ Add question</button>
+      </div>
+    </div>
+
+    <aside class="builder-side">
+      <section class="card"><div class="card-head"><h2>Settings</h2></div><div class="card-body form">
+        {% if target == "trainer" %}
+        <div class="field"><label for="employee_id">Trainer</label><select id="employee_id" name="employee_id">
+          <option value="">— Choose —</option>{% for p in people %}<option value="{{ p.id }}" {{ "selected" if values.employee_id == p.id }}>{{ p.full_name }} · {{ p.employee_code }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="engagement_id">During (optional)</label><select id="engagement_id" name="engagement_id">
+          <option value="">— Any —</option>{% for e in engs %}<option value="{{ e.id }}" {{ "selected" if values.engagement_id == e.id }}>{{ e.code }} · {{ e.title[:50] }}</option>{% endfor %}</select></div>
+        {% elif target in ("workshop", "program", "project", "event") %}
+        <div class="field"><label for="engagement_id">Which {{ target }}</label><select id="engagement_id" name="engagement_id">
+          <option value="">— Choose —</option>{% for e in engs if e.type == target %}<option value="{{ e.id }}" {{ "selected" if values.engagement_id == e.id }}>{{ e.code }} · {{ e.title[:60] }}</option>{% endfor %}</select></div>
+        {% if target != "project" %}
+        <div class="field"><label for="employee_id">Trainer (optional)</label><select id="employee_id" name="employee_id">
+          <option value="">— Not about one trainer —</option>{% for p in people %}<option value="{{ p.id }}" {{ "selected" if values.employee_id == p.id }}>{{ p.full_name }}</option>{% endfor %}</select></div>
+        {% endif %}
+        {% endif %}
+        <div class="field"><label for="audience">Who will fill it in</label><select id="audience" name="audience">
+          {% for k, l in audiences.items() %}<option value="{{ k }}" {{ "selected" if audience == k }}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="identity">Respondent details</label><select id="identity" name="identity">
+          {% for k, l in identities.items() %}<option value="{{ k }}" {{ "selected" if values.identity == k }}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="closes_on">Stop accepting after (optional)</label><input id="closes_on" type="date" name="closes_on" value="{{ values.closes_on.isoformat() if values.closes_on else '' }}"></div>
+        <div class="field"><label for="thank_you">Thank-you message</label><textarea id="thank_you" name="thank_you" rows="2" placeholder="Thank you for your feedback!">{{ values.thank_you or '' }}</textarea></div>
+      </div>
+      <div class="card-body form-actions"><button class="btn btn-primary" type="submit">{{ "Save changes" if form else "Save & get link" }}</button></div>
+      </section>
+      <p class="small muted">Tip: the question marked <strong>Headline rating</strong> becomes the overall score shown on lists and shared with the trainer.</p>
+    </aside>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

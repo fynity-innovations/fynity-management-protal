@@ -1,0 +1,22 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Edit phase · {{ eng.code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Edit payment phase</h1><p><span class="code">{{ eng.code }}</span> · {{ eng.title }}</p></div>
+  <a class="btn" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='payments') }}">Back</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">{{ field(form.name) }}{{ field(form.expected_amount) }}{{ field(form.expected_date) }}</div>
+    {% if form.section_id.choices | length > 1 %}{{ field(form.section_id) }}{% endif %}
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save phase</button></div>
+</form>
+<form method="post" action="{{ url_for(ep('phase_delete'), eng_id=eng.id, phase_id=phase.id) }}">
+  {{ empty.hidden_tag() }}
+  <button class="btn btn-danger" data-confirm="Delete this phase? Only possible when no payment is recorded against it.">Delete phase</button>
+</form>
+{% endblock %}

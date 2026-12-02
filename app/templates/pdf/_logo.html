@@ -1,0 +1,10 @@
+{# The original Fynity logo (app/static/img/fynity-logo.png, made from the company's own artwork). #}
+<div class="logo">
+  {%- if company.brand_logo_url -%}
+    <img src="{{ company.brand_logo_url }}" alt="Fynity Innovations">
+  {%- elif company.logo_url -%}
+    <img src="{{ company.logo_url }}" alt="{{ company.display_name or company.legal_name }}">
+  {%- else -%}
+    <span class="wordmark">{{ company.display_name or "Fynity" }}</span>
+  {%- endif -%}
+</div>

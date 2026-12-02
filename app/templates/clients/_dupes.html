@@ -1,0 +1,16 @@
+{# Possible-duplicate warning. Expects: dupes, link_endpoint, link_arg, form.confirm_not_duplicate #}
+{% from "components/ui.html" import checkbox %}
+{% if dupes %}
+<div class="callout" role="alert">
+  <h3>This may already exist</h3>
+  <p>We found similar records. Open the existing one instead of creating a duplicate:</p>
+  <ul>
+    {% for d in dupes %}
+      <li><a href="{{ url_for(link_endpoint, **{link_arg: d.id}) }}" target="_blank" rel="noopener">{{ d.name }}</a>
+          {% if d.code %}<span class="code faint">{{ d.code }}</span>{% endif %} — {{ d.reason }}</li>
+    {% endfor %}
+  </ul>
+  {{ checkbox(form.confirm_not_duplicate) }}
+  <p class="small">Tick the box above and save again if it really is different.</p>
+</div>
+{% endif %}

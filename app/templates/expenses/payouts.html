@@ -1,0 +1,29 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Pay claims{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Pay approved claims</h1><p>One bank transfer can settle several claims. It's posted to the ledger once and each claim is marked reimbursed.</p></div>
+  <a class="btn" href="{{ url_for('expenses.index') }}">Back</a></div>
+{% for (uid, name, role), items in groups.items() %}
+<section class="card">
+  <form method="post">
+    {{ form.hidden_tag() }}<input type="hidden" name="payee_id" value="{{ uid }}">
+    <div class="card-head"><h2>{{ name }} <span class="small muted">· {{ "Founder" if role == "admin" else "Employee" }}</span></h2>
+      <strong>{{ rupees(items | sum(attribute="amount"), 2) }}</strong></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th></th><th>Date</th><th>Claim</th><th class="num">Amount</th></tr></thead>
+      <tbody>{% for x in items %}
+        <tr><td><input type="checkbox" name="expense_ids" value="{{ x.id }}" checked aria-label="Include {{ x.expense_no }}"></td>
+          <td class="small nowrap">{{ x.expense_date | dmy }}</td><td>{{ x.description }}<div class="small faint code">{{ x.expense_no }}</div></td>
+          <td class="num">{{ rupees(x.amount, 2) }}</td></tr>{% endfor %}</tbody></table></div>
+    <div class="card-body inline-add">
+      {{ field(form.paid_date) }}{{ field(form.bank_account_id) }}{{ field(form.payment_method) }}{{ field(form.reference_no) }}
+      <button class="btn btn-primary" type="submit" data-confirm="Record this reimbursement to {{ name }}?">Record payment</button>
+    </div>
+  </form>
+</section>
+{% else %}
+<section class="card"><div class="empty">Nothing to reimburse — all approved claims are paid ✨</div></section>
+{% endfor %}
+{% endblock %}

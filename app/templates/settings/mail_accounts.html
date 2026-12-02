@@ -1,0 +1,59 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% block title %}Mail accounts{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+{% if backend != "smtp" %}
+<div class="flash flash-warning mb-16">
+  Emails are not really being sent: <strong>MAIL_BACKEND={{ backend }}</strong> in the .env file
+  {%- if backend == "console" %} (they are printed in <code>docker compose logs web</code>){% endif %}.
+  Set <code>MAIL_BACKEND=smtp</code> and restart to send through the accounts below.
+</div>
+{% endif %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>Mail accounts</h2>
+      <p class="small muted">Brevo SMTP senders. When one reaches its daily limit the portal uses the next one; certificate batches let you choose.</p></div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('settings.mail_account_form') }}">Add account</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Account</th><th>SMTP login</th><th class="minw-180">Sent today</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for u in usage %}{% set a = u.account %}{% set pct = (u.sent * 100 // u.limit) if u.limit else 0 %}
+        <tr>
+          <td><strong>{{ a.label }}</strong>
+            <div class="small muted">{{ a.from_name }} &lt;{{ a.from_email }}&gt;</div></td>
+          <td class="small code">{{ a.smtp_username }}<div class="faint">{{ a.smtp_host }}:{{ a.smtp_port }}</div></td>
+          <td><span class="small"><strong>{{ u.sent }}</strong> of {{ u.limit }} · {{ u.left }} left</span>
+            <div class="quota{{ ' full' if pct >= 100 else (' warn' if pct >= 80) }}"><span data-pct="{{ [pct, 100] | min }}"></span></div></td>
+          <td>{{ status("active", "Active") }}{% if a.is_default %} {{ status("upcoming", "Default") }}{% endif %}</td>
+          <td class="num nowrap">
+            <form method="post" action="{{ url_for('settings.mail_account_test', acc_id=a.id) }}" class="inline">
+              {{ empty.hidden_tag() }}<button class="btn btn-sm" type="submit" title="Log in and send a test email to you">Test</button></form>
+            <a class="btn btn-sm" href="{{ url_for('settings.mail_account_form', acc_id=a.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No mail accounts yet. Add your Brevo SMTP details to start sending.</td></tr>
+      {% endfor %}
+      {% for a in inactive %}
+        <tr class="muted"><td><strong>{{ a.label }}</strong><div class="small">{{ a.from_email }}</div></td>
+          <td class="small code">{{ a.smtp_username }}</td><td class="small">—</td>
+          <td>{{ status("deactivated", "Inactive") }}</td>
+          <td class="num"><a class="btn btn-sm" href="{{ url_for('settings.mail_account_form', acc_id=a.id) }}">Edit</a></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="card">
+  <div class="card-head"><h2>Where to find the Brevo details</h2></div>
+  <div class="card-body small">
+    <ol class="steps-list">
+      <li>In Brevo, open <strong>Senders, domains &amp; IPs → Senders</strong> and make sure the sender email is verified (authenticate the domain for best delivery).</li>
+      <li>Open <strong>SMTP &amp; API → SMTP</strong>. Copy the <strong>Login</strong> (looks like <code>8a1b2c001@smtp-brevo.com</code>) and generate an <strong>SMTP key</strong>.</li>
+      <li>Server <code>smtp-relay.brevo.com</code>, port <code>587</code>. The free plan allows 300 emails a day per Brevo account.</li>
+    </ol>
+  </div>
+</section>
+{% endblock %}

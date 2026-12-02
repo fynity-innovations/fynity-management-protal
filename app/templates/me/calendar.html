@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% block title %}My calendar{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My calendar</h1><p>Meetings you're invited to and your workshop / program days.</p></div></div>
+
+<div class="builder-grid">
+  <div>
+    <h2 class="drive-group">Upcoming meetings</h2>
+    {% for m in upcoming %}
+      {% set live = m.starts_at <= now %}
+      <article class="card meet-card{{ ' is-live' if live }}">
+        <div class="meet-date"><span>{{ m.starts_at | ist("%b") }}</span><strong>{{ m.starts_at | ist("%d") }}</strong><span>{{ m.starts_at | ist("%a") }}</span></div>
+        <div class="meet-main">
+          <h3>{{ m.title }}{% if live %} <span class="pill pill-success">Now</span>{% endif %}</h3>
+          <p class="small muted">{{ m.starts_at | ist("%I:%M %p") }}{% if m.ends_at %} – {{ m.ends_at | ist("%I:%M %p") }}{% endif %}
+            {% if m.eng_code %} · {{ m.eng_code }} {{ m.eng_title }}{% endif %}{% if m.organizer %} · by {{ m.organizer }}{% endif %}</p>
+          {% if m.location %}<p class="small">📍 {{ m.location }}</p>{% endif %}
+          {% if m.notes %}<p class="small prewrap">{{ m.notes }}</p>{% endif %}
+        </div>
+        {% if m.meeting_url %}<a class="btn btn-primary btn-sm meet-join" href="{{ m.meeting_url }}" target="_blank" rel="noopener noreferrer">Join</a>{% endif %}
+      </article>
+    {% else %}
+      <section class="card"><div class="card-body empty-state"><div class="empty-ico">📅</div><p class="muted">No upcoming meetings.</p></div></section>
+    {% endfor %}
+
+    {% if past %}
+    <h2 class="drive-group">Recent</h2>
+    <section class="card"><ul class="timeline card-body">
+      {% for m in past %}<li><strong>{{ m.title }}</strong> <span class="small faint">{{ m.starts_at | ist }}</span></li>{% endfor %}
+    </ul></section>
+    {% endif %}
+  </div>
+  <aside class="builder-side">
+    <section class="card"><div class="card-head"><h2>My work days</h2></div>
+      {% if work_days %}<ul class="shared-people">{% for w in work_days %}
+        <li><span class="pp-text"><strong>{{ w.code }} · {{ w.title }}</strong>
+          <span>{{ w.start_date | dmy or "—" }}{% if w.end_date %} – {{ w.end_date | dmy }}{% endif %}{% if w.section %} · {{ w.section }}{% endif %}</span></span></li>{% endfor %}</ul>
+      {% else %}<div class="card-body"><p class="muted small">No current assignments.</p></div>{% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

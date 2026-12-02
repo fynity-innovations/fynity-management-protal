@@ -1,0 +1,441 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import eng_status, pay_status, rupees %}
+{% from "invoices/_status.html" import inv_status %}
+{% from "components/meetings.html" import meetings_card %}
+{% from "components/agreement.html" import agreement_card, agreement_pill %}
+{% block title %}{{ eng.code }} · {{ eng.title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ eng.title }}</h1>
+    <p><span class="code">{{ eng.code }}</span> · {{ meta.label }}
+      {% if client %} · <a href="{{ url_for('clients.detail', client_id=client.id) }}">{{ client.name }}</a>{% endif %}
+      · {{ eng_status(eng.status) }}{% if eng.archived_at %} {{ status("deactivated", "Archived") }}{% endif %}
+      · <a href="{{ url_for(ep('detail'), eng_id=eng.id, tab='agreement') }}" class="nodecor">Agreement: {{ agreement_pill(agreement_eff, agreement_expiring) }}</a></p>
+  </div>
+  <div class="filters">
+    <details class="inline-form tb-pop">
+      <summary class="btn">⬇ Report</summary>
+      <div class="pop menu-pop">
+        <a class="menu-item" href="{{ url_for('reports.show', key='engagement', engagement=eng.id, format='pdf') }}">📄 PDF report</a>
+        <a class="menu-item" href="{{ url_for('reports.show', key='engagement', engagement=eng.id, format='xlsx') }}">📊 Excel workbook</a>
+        <a class="menu-item" href="{{ url_for('reports.show', key='engagement', engagement=eng.id, format='csv') }}">CSV</a>
+        <a class="menu-item" href="{{ url_for('reports.show', key='engagement', engagement=eng.id) }}">👁 View on screen</a>
+      </div>
+    </details>
+    <a class="btn" href="{{ url_for('drive.index', engagement=eng.id) }}">📁 Drive</a>
+    <a class="btn" href="{{ url_for(ep('form'), eng_id=eng.id) }}">Edit</a>
+    <form method="post" action="{{ url_for(ep('archive'), eng_id=eng.id) }}" class="inline">
+      {{ empty.hidden_tag() }}
+      <button class="btn {{ 'btn-danger' if not eng.archived_at }}" {% if not eng.archived_at %}data-confirm="Archive {{ eng.code }}? It's hidden from lists but all records stay."{% endif %}>
+        {{ "Archive" if not eng.archived_at else "Restore" }}</button>
+    </form>
+  </div>
+</div>
+
+{% set pending = fin.pending if fin.pending > 0 else 0 %}
+{% if not (tab in ("overview", "profit") or (tab == "sections" and etype == "program")) %}
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Contract value</div><div class="value sm">{{ rupees(fin.contract_value) }}</div>
+    <div class="stat-sub"><span>Invoiced {{ rupees(fin.invoiced) }}</span></div></div>
+  <div class="card stat"><div class="label">Received</div><div class="value sm money-in">{{ rupees(fin.cash_received) }}</div>
+    <progress class="money" value="{{ fin.cash_received }}" max="{{ fin.contract_value if fin.contract_value > 0 else 1 }}" aria-label="Received share"></progress></div>
+  <div class="card stat"><div class="label">Pending</div><div class="value sm {{ 'money-pending' if pending > 0 }}">{{ rupees(pending) }}</div>
+    <div class="stat-sub"><span>{{ phases | length }} payment phase{{ "s" if phases | length != 1 }}</span></div></div>
+  <div class="card stat"><div class="label">Expenses · contribution</div><div class="value sm">{{ rupees(fin.expenses) }}</div>
+    <div class="stat-sub"><span>Cash contribution {{ rupees(fin.cash_contribution) }}</span></div></div>
+</div>
+{% endif %}
+
+<nav class="tabs" aria-label="{{ meta.label }} sections">
+  {% for key, label in [("overview", "Overview"), ("profit", "Profit"), ("payments", "Payments"), ("sections", "Centres" if etype == "program" else "Sections"), ("team", "Team"), ("agreement", "Agreement"),
+                        ("updates", "Progress"), ("history", "History")] if key != "sections" or etype in ("workshop", "program") %}
+    <a href="{{ url_for(ep('detail'), eng_id=eng.id, tab=key) }}" class="{{ 'active' if tab == key }}">{{ label }}</a>
+  {% endfor %}
+</nav>
+
+{# ================================================================ OVERVIEW #}
+{% if tab == "overview" %}
+{% if client %}{% set cs = client_summary %}
+<section class="card client-card">
+  <div class="card-head">
+    <div><h2>Client · <a href="{{ url_for('clients.detail', client_id=client.id) }}">{{ client.name }}</a></h2>
+      <p class="small muted">{{ client.org_type | humanize }}{% if client.city or client.state %} · {{ [client.city, client.state] | select | join(", ") }}{% endif %}{% if client.gstin %} · GSTIN <span class="code">{{ client.gstin }}</span>{% endif %}{% if cs and cs.since %} · client since {{ cs.since.strftime("%b %Y") }}{% endif %}</p></div>
+    <a class="btn btn-sm" href="{{ url_for('clients.detail', client_id=client.id) }}">Open client</a>
+  </div>
+  <div class="card-body client-grid">
+    <div>
+      <div class="cap-label">Contact</div>
+      {% for c in client_contacts %}
+        <p><strong>{{ c.name }}</strong>{% if c.designation %} · {{ c.designation }}{% endif %}{% if c.is_primary %} <span class="pill pill-info">Primary</span>{% endif %}
+          <span class="small muted d-block">{{ [c.phone, c.email] | select | join(" · ") }}</span></p>
+      {% else %}
+        <p>{{ [client.phone, client.email] | select | join(" · ") or "No contact saved" }}</p>
+      {% endfor %}
+    </div>
+    {% if cs %}
+    <dl class="client-kpis">
+      <div><dt>Engagements</dt><dd>{{ cs.n }}{% if cs.live %} <span class="small muted">({{ cs.live }} live)</span>{% endif %}</dd></div>
+      <div><dt>Total business</dt><dd>{{ rupees(cs.contract) }}</dd></div>
+      <div><dt>Invoiced</dt><dd>{{ rupees(cs.invoiced) }}</dd></div>
+      <div><dt>Received</dt><dd class="money-in">{{ rupees(cs.received) }}</dd></div>
+      <div><dt>Outstanding</dt><dd class="{{ 'money-pending' if cs.pending > 0 }}">{{ rupees(cs.pending) }}</dd></div>
+    </dl>
+    {% endif %}
+  </div>
+</section>
+{% else %}
+<div class="flash flash-warning mb-16">No client is linked to this {{ meta.label | lower }}. <a href="{{ url_for(ep('form'), eng_id=eng.id) }}">Edit</a> to choose the client.</div>
+{% endif %}
+{% include "engagements/_money_overview.html" %}
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Details</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Category</dt><dd>{{ eng.category or "—" }}</dd>
+        <dt>Dates</dt><dd>{{ eng.start_date | dmy or "—" }}{% if eng.end_date %} to {{ eng.end_date | dmy }} <span class="muted">({{ eng.duration_days }} days)</span>{% endif %}</dd>
+        {% if eng.actual_end_date %}<dt>Completed on</dt><dd>{{ eng.actual_end_date | dmy }}</dd>{% endif %}
+        <dt>Mode</dt><dd>{{ (eng.delivery_mode or "—") | capitalize }}{% if eng.location %} · {{ eng.location }}{% endif %}</dd>
+        <dt>{{ "Students" if etype == "workshop" else "Participants" }}</dt><dd>{{ eng.participant_count or "—" }}</dd>
+        {% if workshop and workshop.per_student_cost %}<dt>Fee per student</dt><dd>{{ rupees(workshop.per_student_cost) }}</dd>{% endif %}
+        <dt>Client contact</dt><dd>{% if contact %}{{ contact.name }}{% if contact.designation %} · {{ contact.designation }}{% endif %}
+          <div class="small muted">{{ contact.phone or "" }} {{ contact.email or "" }}</div>{% else %}—{% endif %}</dd>
+        <dt>Coordinator</dt><dd>{{ coordinator.full_name if coordinator else "—" }}</dd>
+        {% if eng.description %}<dt>Description</dt><dd>{{ eng.description }}</dd>{% endif %}
+        {% if eng.notes %}<dt>Notes</dt><dd>{{ eng.notes }}</dd>{% endif %}
+      </dl>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Progress</h2><a class="btn btn-sm" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='updates') }}">Update</a></div>
+    <div class="card-body">
+      <p><strong>{{ eng.progress_pct }}%</strong>{% if eng.current_stage %} · {{ eng.current_stage }}{% endif %}</p>
+      <progress value="{{ eng.progress_pct }}" max="100" aria-label="Progress"></progress>
+      <h3 class="section-title">Payment phases</h3>
+      {% if phases %}
+      <ul class="list-plain">
+        {% for p in phases %}
+          <li>{{ p.name }} — {{ rupees(p.amount_received) }} of {{ rupees(p.expected_amount) }} {{ pay_status(p.payment_status) }}
+              {% if p.expected_date %}<div class="small muted">Due {{ p.expected_date | dmy }}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">No payment phases yet. <a href="{{ url_for(ep('detail'), eng_id=eng.id, tab='payments') }}">Add one</a>.</p>{% endif %}
+      {% if totals and totals.count %}
+        <h3 class="section-title">{{ unit }}s</h3>
+        <p>{{ totals.count }} {{ unit | lower }}{{ "s" if totals.count != 1 }} · {{ totals.students }} {{ "participants" if etype == "program" else "students" }} · {{ rupees(totals.budget) }}</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+<section class="card">
+  <div class="card-head"><div><h2>Invoices</h2>{% if etype == "workshop" %}<p class="small muted">Section-wise invoices are created from the Sections tab; the overall invoice covers all sections.</p>{% endif %}</div>
+    <div class="filters">{% if etype == "workshop" %}<a class="btn btn-sm" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='sections') }}">Section invoices</a>{% endif %}
+    <a class="btn btn-sm btn-primary" href="{{ url_for('invoices.form', engagement_id=eng.id) }}">{{ "Overall invoice" if etype == "workshop" else "New invoice" }}</a></div></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Invoice</th><th>Covers</th><th>Date</th><th class="num">Total</th><th class="num">Received</th><th class="num">Balance</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for i in invoices %}
+      <tr class="{{ 'reversed' if i.status == 'cancelled' }}"><td class="keep"><a class="code" href="{{ url_for('invoices.detail', inv_id=i.id) }}">{{ i.invoice_no or "Draft" }}</a></td>
+        <td class="small">{% if i.section_title %}Section · {{ i.section_title }}{% elif i.phase_name %}{{ i.phase_name }}{% elif etype == "workshop" and i.layout == "workshop" %}<strong>Overall workshop</strong>{% else %}—{% endif %}</td>
+        <td class="nowrap">{{ i.invoice_date | dmy }}</td><td class="num">{{ rupees(i.total_amount) }}</td>
+        <td class="num money-in">{{ rupees(i.amount_received) }}</td>
+        <td class="num">{{ rupees(i.balance_due) if i.status in ("issued", "partially_paid") else "" }}</td>
+        <td class="keep">{{ inv_status(i.status, i.is_overdue) }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No invoices yet. Invoice a payment phase from the Payments tab{% if etype == "workshop" %}, bill one section from the Sections tab, or bill the whole workshop with “Overall invoice”{% endif %}.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+<section class="card">
+  <div class="card-head"><h2>Expenses</h2>
+    <a class="btn btn-sm" href="{{ url_for('expenses.new', engagement_id=eng.id) }}">Add expense</a></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>What</th><th>Category</th><th>Paid by</th><th class="num">Amount</th></tr></thead>
+    <tbody>{% for x in expenses %}
+      <tr><td class="nowrap small">{{ x.expense_date | dmy }}</td><td><a href="{{ url_for('expenses.detail', exp_id=x.id) }}">{{ x.description }}</a><div class="small faint code">{{ x.expense_no }}</div></td>
+        <td class="small">{{ x.category_name }}</td><td class="small">{{ "Company" if x.paid_source == "company_account" else "Personal · " ~ (x.claim_status | humanize) }}</td>
+        <td class="num">{{ rupees(x.amount) }}</td></tr>
+    {% else %}<tr><td colspan="5" class="empty">No expenses recorded against this {{ meta.label | lower }}.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<div class="grid grid-2">
+  {{ meetings_card(meetings, url_for(ep('detail'), eng_id=eng.id, _anchor='meetings'), client_id=eng.client_id, engagement_id=eng.id, now=now) }}
+  <section class="card"><div class="card-head"><div><h2>Client interactions</h2><p class="small muted">Calls, visits and meetings logged on the client's page about this {{ meta.label | lower }}.</p></div>
+    {% if eng.client_id %}<a class="btn btn-sm" href="{{ url_for('clients.detail', client_id=eng.client_id, _anchor='interactions') }}">Log interaction</a>{% endif %}</div>
+    {% if interactions %}<div class="card-body"><ul class="timeline">{% for it in interactions %}
+      <li><strong>{{ it.kind | humanize }}</strong>{% if it.contact_name %} with {{ it.contact_name }}{% endif %} · <span class="small muted">{{ it.occurred_at | ist }}</span>
+        <div>{{ it.summary }}</div>{% if it.next_follow_up %}<div class="small">{{ status("pending", "Follow up " ~ (it.next_follow_up | dmy)) }}</div>{% endif %}</li>
+    {% endfor %}</ul></div>{% else %}<div class="empty">Nothing logged yet.</div>{% endif %}
+  </section>
+</div>
+{% endif %}
+
+{# ================================================================ PAYMENTS #}
+{% if tab == "payments" %}
+<section class="card">
+  <div class="card-head"><div><h2>Payment phases</h2>
+    <p class="small muted">Record each payment as it arrives. Partial payments keep the rest pending.</p></div></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>#</th><th>Phase</th><th>Due</th><th class="num">Expected</th><th class="num">Received</th>
+        <th class="num">Balance</th><th>Status</th><th class="actions-h">Actions</th></tr></thead>
+      <tbody>
+      {% for p in phases %}
+        <tr>
+          <td>{{ p.seq }}</td>
+          <td><strong>{{ p.name }}</strong>{% if phase_section.get(p.id) %} <span class="pill pill-info">{{ section_names.get(phase_section[p.id], "") }}</span>{% endif %}{% if p.notes %}<div class="small muted">{{ p.notes }}</div>{% endif %}</td>
+          <td class="nowrap small">{{ p.expected_date | dmy or "—" }}</td>
+          <td class="num">{{ rupees(p.expected_amount) }}</td>
+          <td class="num money-in">{{ rupees(p.amount_received) }}</td>
+          <td class="num {{ 'money-pending' if p.balance > 0 }}">{{ rupees(p.balance) }}</td>
+          <td>{{ pay_status(p.payment_status) }}</td>
+          <td><div class="actions">
+            {% set pinv = phase_invoice.get(p.id) %}
+            {% if pinv %}<a class="btn btn-sm" href="{{ url_for('invoices.detail', inv_id=pinv.id) }}">{{ pinv.invoice_no or "Draft invoice" }}</a>
+            {% else %}<a class="btn btn-sm" href="{{ url_for('invoices.form', engagement_id=eng.id, phase_id=p.id) }}">Invoice</a>{% endif %}
+            {% if p.balance > 0 %}<a class="btn btn-sm btn-primary" href="{{ url_for(ep('receive'), eng_id=eng.id, phase_id=p.id) }}">Mark received</a>{% endif %}
+            <a class="btn btn-sm" href="{{ url_for(ep('phase_form'), eng_id=eng.id, phase_id=p.id) }}">Edit</a>
+          </div></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="empty">No payment phases yet. Add the instalments agreed with the client below.</td></tr>
+      {% endfor %}
+      {% if phases %}
+        {% set exp = phases | sum(attribute="expected_amount") %}{% set rec = phases | sum(attribute="amount_received") %}
+        <tr class="totals-row"><td></td><td>Total</td><td></td><td class="num">{{ rupees(exp) }}</td>
+          <td class="num">{{ rupees(rec) }}</td><td class="num">{{ rupees(exp - rec) }}</td><td colspan="2">
+          {% if fin.contract_value and exp < fin.contract_value %}<span class="small muted">{{ rupees(fin.contract_value - exp) }} of the contract isn't in a phase yet</span>{% endif %}</td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for(ep('phase_form'), eng_id=eng.id) }}" class="inline-add">
+      {{ phase_form.hidden_tag() }}
+      {{ field(phase_form.name) }}
+      {{ field(phase_form.expected_amount) }}
+      {{ field(phase_form.expected_date) }}
+      {% if sections %}{{ field(phase_form.section_id, help=None) }}{% endif %}
+      <button class="btn btn-primary" type="submit">Add phase</button>
+    </form>
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Payments received</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Receipt</th><th>Date</th><th>Phase</th><th class="num">Amount</th><th>Method · reference</th><th>Ledger</th><th></th></tr></thead>
+      <tbody>
+      {% for r in receipts %}
+        <tr class="{{ 'reversed' if r.status == 'reversed' }}">
+          <td class="code">{{ r.receipt_no }}</td>
+          <td class="nowrap">{{ r.received_date | dmy }}</td>
+          <td>{{ r.phase_name or "—" }}</td>
+          <td class="num">{{ rupees(r.amount, 2) }}</td>
+          <td class="small">{{ r.payment_method }}{% if r.reference_no %} · <span class="code">{{ r.reference_no }}</span>{% endif %}
+            <div class="muted">{{ r.bank_name }}</div>
+            {% if r.proof_file_id %}<a class="keep" href="{{ url_for('files.download', file_id=r.proof_file_id) }}" target="_blank" rel="noopener">Proof</a>{% endif %}</td>
+          <td class="small keep">{% if r.txn_no %}<a href="{{ url_for('finance.index', q=r.txn_no) }}">{{ r.txn_no }}</a>{% endif %}</td>
+          <td class="keep">
+            {% if r.status == "active" %}
+            <details class="inline-form">
+              <summary class="btn btn-sm btn-danger">Reverse</summary>
+              <div class="pop">
+                <form method="post" action="{{ url_for(ep('reverse_receipt'), eng_id=eng.id, receipt_id=r.id) }}" class="form">
+                  {{ reason_form.hidden_tag() }}
+                  <div class="field"><label for="rr-{{ r.id }}">Why is this payment being reversed?</label>
+                    <textarea id="rr-{{ r.id }}" name="reason" required maxlength="500"></textarea></div>
+                  <button class="btn btn-sm btn-danger" data-confirm="Reverse {{ r.receipt_no }}? A reversal entry is added to the ledger.">Reverse payment</button>
+                </form>
+              </div>
+            </details>
+            {% else %}<span class="small muted">Reversed: {{ r.reversal_reason }}</span>{% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="empty">No payments recorded yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{# ================================================================ SECTIONS #}
+{% if tab == "sections" and etype == "program" %}
+{% include "engagements/_centres.html" %}
+{% endif %}
+{% if tab == "sections" and etype == "workshop" %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>Workshop sections</h2><p class="small muted">One college workshop can run several sections (branch / year / topic).</p></div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for(ep('section_form'), eng_id=eng.id) }}">Add section</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Section</th><th>Branch · year</th><th>Trainer</th><th>Dates</th><th class="num">Students</th>
+        <th class="num">Fee / student</th><th class="num">Budget</th><th>Status</th><th>Invoice</th><th></th></tr></thead>
+      <tbody>
+      {% for s in sections %}
+        <tr>
+          <td><strong>{{ s.title }}</strong>{% if section_skills.get(s.id) %}<div class="small muted">{{ section_skills[s.id] | join(", ") }}</div>{% endif %}</td>
+          <td class="small">{{ s.branch or "—" }}{% if s.academic_year %} · {{ s.academic_year }}{% endif %}</td>
+          <td class="small">{{ emp_names.get(s.trainer_id, "—") if s.trainer_id else "—" }}</td>
+          <td class="small nowrap">{{ s.start_date | dmy or "—" }}{% if s.end_date %}<div class="muted">to {{ s.end_date | dmy }}</div>{% endif %}</td>
+          <td class="num">{{ s.student_count }}</td>
+          <td class="num">{{ rupees(s.per_student_cost) if s.per_student_cost else "—" }}</td>
+          <td class="num">{{ rupees(s.budget) }}</td>
+          <td>{{ eng_status(s.status) }}</td>
+          <td class="nowrap">{% set si = section_invoice.get(s.id) %}{% if si %}<a class="code" href="{{ url_for('invoices.detail', inv_id=si.id) }}">{{ si.invoice_no or "Draft" }}</a> {{ inv_status(si.status, si.is_overdue) }}
+            {% else %}<a class="btn btn-sm" href="{{ url_for('invoices.form', engagement_id=eng.id, section_id=s.id) }}">Create invoice</a>{% endif %}</td>
+          <td class="num"><a class="btn btn-sm" href="{{ url_for(ep('section_form'), eng_id=eng.id, section_id=s.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="10" class="empty">No sections yet — e.g. “CSE · III Year · 60 students · Python and AI”.</td></tr>
+      {% endfor %}
+      {% if sections %}
+        <tr class="totals-row"><td>Total · {{ totals.count }} sections</td><td></td><td></td><td></td>
+          <td class="num">{{ totals.students }}</td><td></td><td class="num">{{ rupees(totals.budget) }}</td><td></td>
+          <td colspan="2"><a class="btn btn-sm btn-primary" href="{{ url_for('invoices.form', engagement_id=eng.id) }}">Overall invoice</a></td></tr>
+      {% endif %}
+      </tbody>
+    </table>
+  </div>
+  {% if sections and totals.budget != fin.contract_value %}
+  <div class="card-body">
+    <div class="callout">
+      <h3>Sections total {{ rupees(totals.budget) }} ≠ contract value {{ rupees(fin.contract_value) }}</h3>
+      <p>If the sections are the whole deal, set the contract value to the sections total.</p>
+      <form method="post" action="{{ url_for(ep('sync_contract'), eng_id=eng.id) }}" class="inline">
+        {{ empty.hidden_tag() }}<button class="btn btn-sm">Set contract value to {{ rupees(totals.budget) }}</button>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{# ================================================================ TEAM #}
+{% if tab == "team" %}
+<section class="card">
+  <div class="card-head"><h2>Team</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Person</th><th>Role</th><th>Section</th><th>Responsibilities</th><th class="num">Agreed fee</th><th></th></tr></thead>
+      <tbody>
+      {% for m in members %}
+        <tr><td><strong>{{ m.full_name }}</strong><div class="small muted">{{ m.designation or m.employee_type }}</div></td>
+            <td>{{ m.role | humanize }}</td><td class="small">{{ m.section_title or "—" }}</td>
+            <td class="small">{{ m.responsibilities or "" }}</td>
+            <td class="num">{{ rupees(m.agreed_fee) if m.agreed_fee else "—" }}</td>
+            <td class="num"><form method="post" action="{{ url_for(ep('remove_member'), eng_id=eng.id, member_id=m.id) }}" class="inline">
+              {{ empty.hidden_tag() }}<button class="btn btn-sm" data-confirm="Remove {{ m.full_name }} from this team?">Remove</button></form></td></tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">No one assigned yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="card-body">
+    {% if member_form.employee_id.choices | length > 1 %}
+    <form method="post" action="{{ url_for(ep('add_member'), eng_id=eng.id) }}" class="inline-add">
+      {{ member_form.hidden_tag() }}
+      {{ field(member_form.employee_id) }}
+      {{ field(member_form.role) }}
+      {% if etype == "workshop" %}{{ field(member_form.section_id) }}{% endif %}
+      {{ field(member_form.responsibilities) }}
+      {{ field(member_form.agreed_fee) }}
+      <button class="btn btn-primary" type="submit">Add</button>
+    </form>
+    {% else %}
+      <p class="muted">Employees and trainers can be assigned once they're onboarded (Step 6).</p>
+    {% endif %}
+  </div>
+</section>
+{% endif %}
+
+{# ================================================================ PROGRESS #}
+{% if tab == "profit" %}
+{% include "engagements/_money_overview.html" %}
+<section class="card">
+  <div class="card-head"><div><h2>Costs counted in the profit</h2><p class="small muted">Every expense on this {{ meta.label | lower }}, including trainer payments. Salaries come from paid payslips of the team.</p></div>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('expenses.new', engagement_id=eng.id) }}">+ Add expense</a></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Date</th><th>What</th><th>Category</th><th>{{ "Centre" if etype == "program" else "Section" }}</th><th>For</th><th>Paid by</th><th class="num">Amount</th></tr></thead>
+    <tbody>{% for x in expenses %}
+      <tr><td class="nowrap small">{{ x.expense_date | dmy }}</td>
+        <td><a href="{{ url_for('expenses.detail', exp_id=x.id) }}">{{ x.description }}</a><div class="small faint code">{{ x.expense_no }}</div></td>
+        <td class="small">{{ x.category_name }}</td><td class="small">{{ x.section_title or "—" }}</td><td class="small">{{ x.payee or "—" }}</td>
+        <td class="small">{{ "Company" if x.paid_source == "company_account" else "Personal · " ~ (x.claim_status | humanize) }}</td>
+        <td class="num">{{ rupees(x.amount) }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">No expenses yet.</td></tr>{% endfor %}
+    {% if expenses %}<tr class="totals-row"><td colspan="6">Total expenses</td><td class="num">{{ rupees(expenses | sum(attribute="amount")) }}</td></tr>{% endif %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if tab == "agreement" %}
+{{ agreement_card(agreement, agreement_eff, agreement_docs, url_for('agreements.edit', entity_type='engagement', entity_id=eng.id), agreement_expiring) }}
+{% endif %}
+
+{% if tab == "updates" %}
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Post an update</h2></div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for(ep('add_update'), eng_id=eng.id) }}" class="form">
+        {{ update_form.hidden_tag() }}
+        <div class="grid grid-3">{{ field(update_form.progress_pct) }}{{ field(update_form.stage) }}{{ field(update_form.update_date) }}</div>
+        {{ field(update_form.description) }}
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Save update</button></div>
+      </form>
+      <p class="small muted">Reaching 100% marks an active {{ meta.label | lower }} as completed.</p>
+    </div>
+  </section>
+  <section class="card">
+    <div class="card-head"><h2>Timeline</h2></div>
+    <div class="card-body">
+      {% if updates %}
+      <ul class="timeline">
+        {% for u in updates %}
+          <li><strong>{{ u.update_date | dmy }}</strong>{% if u.progress_pct is not none %} · {{ u.progress_pct }}%{% endif %}{% if u.stage %} · {{ u.stage }}{% endif %}
+            <div>{{ u.description }}</div><div class="small faint">{{ user_names.get(u.created_by, "") }}</div></li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">No updates yet.</p>{% endif %}
+    </div>
+  </section>
+</div>
+{% endif %}
+
+{# ================================================================ HISTORY #}
+{% if tab == "history" %}
+{% from "components/mail_history.html" import mail_history %}
+{{ mail_history(mails, url_for('mail.compose', engagement_id=eng.id)) }}
+{% endif %}
+{% if tab == "history" %}
+<section class="card">
+  <div class="card-head"><h2>Activity history</h2></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>When (IST)</th><th>By</th><th>Action</th><th>Details</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% for log in history %}
+        <tr><td class="small nowrap">{{ log.occurred_at | ist }}</td><td>{{ log.actor_name or "System" }}</td>
+            <td>{{ log.action | humanize }}</td>
+            <td><pre class="json">{% for k, v in (log.new_values or {}).items() %}{{ k }}: {{ (log.old_values or {}).get(k, "—") }} → {{ v }}
+{% endfor %}{% if log.related_refs %}{% for k, v in log.related_refs.items() if not k.endswith("_id") %}{{ k }}: {{ v }}
+{% endfor %}{% endif %}</pre></td>
+            <td class="small">{{ log.reason or "" }}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No history.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

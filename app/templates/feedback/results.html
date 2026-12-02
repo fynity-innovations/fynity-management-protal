@@ -1,0 +1,163 @@
+{% extends "layouts/app.html" %}
+{% from "feedback/_ui.html" import stars, score, dist %}
+{% block title %}{{ form.title }} · Feedback{% endblock %}
+{% block content %}
+{% set ov = stats.overall %}
+<div class="page-head">
+  <div><h1>{{ form.title }}</h1>
+    <p>{{ about }} · from {{ audiences[form.audience] | lower }} ·
+      <span class="pill {{ 'pill-success' if is_open else 'pill-muted' }}">{{ "Accepting responses" if is_open else "Closed" }}</span></p></div>
+  <div class="filters">
+    <a class="btn" href="{{ url_for('feedback.edit', form_id=form.id) }}">Edit questions</a>
+    <form method="post" action="{{ url_for('feedback.status', form_id=form.id) }}" class="inline">{{ empty.hidden_tag() }}
+      <input type="hidden" name="status" value="{{ 'closed' if form.status == 'open' else 'open' }}">
+      <button class="btn">{{ "Stop accepting" if form.status == "open" else "Re-open" }}</button></form>
+  </div>
+</div>
+
+<section class="card share-link-card"><div class="card-body">
+  <div class="share-link">
+    <div class="share-link-text"><span class="label">Shareable link</span>
+      <input id="fb-link" class="share-input" value="{{ url }}" readonly aria-label="Feedback form link"></div>
+    <button type="button" class="btn btn-primary" data-copy="#fb-link">Copy link</button>
+    <a class="btn" href="{{ url }}" target="_blank" rel="noopener">Open form</a>
+    <a class="btn" href="{{ url_for('mail.compose', kind='feedback', feedback_id=form.id, engagement_id=form.engagement_id or '') }}">✉ Email the link</a>
+  </div>
+  <p class="small muted">Send this link on WhatsApp or email to {{ audiences[form.audience] | lower }}. No login is needed to answer.</p>
+</div></section>
+
+<div class="fb-kpis">
+  <div class="card stat"><div class="label">Responses</div><div class="value">{{ stats.count }}</div>
+    <div class="hint">{% if stats.last %}Latest {{ stats.last | ist }}{% else %}None yet{% endif %}</div></div>
+  <div class="card stat"><div class="label">Overall rating</div>
+    <div class="value">{% if ov and ov.avg is not none %}{{ '%.1f' | format(ov.avg | float) }}<span class="small muted"> / {{ ov.top }}</span>{% else %}—{% endif %}</div>
+    {% if ov and ov.avg is not none and ov.top == 5 %}{{ stars(ov.avg) }}{% endif %}</div>
+  {% set yes_items = stats["items"] | selectattr("yes_pct", "defined") | list %}
+  <div class="card stat"><div class="label">{{ yes_items[0].q.label if yes_items else "Would recommend" }}</div>
+    <div class="value">{% if yes_items and yes_items[0].yes_pct is not none %}{{ yes_items[0].yes_pct }}%<span class="small muted"> yes</span>{% else %}—{% endif %}</div></div>
+</div>
+
+<nav class="tabs">
+  {% for k, l in [("summary", "Summary"), ("responses", "Individual responses (" ~ rows | length ~ ")"), ("share", "Share with trainer")] %}
+    <a href="{{ url_for('feedback.results', form_id=form.id, tab=k) }}" class="{{ 'active' if tab == k }}">{{ l }}</a>{% endfor %}
+  <span class="tabs-right">
+    <a class="btn btn-sm" href="{{ url_for('feedback.export', form_id=form.id, export='xlsx') }}">⬇ Excel</a>
+    <a class="btn btn-sm" href="{{ url_for('feedback.export', form_id=form.id, export='csv') }}">CSV</a></span>
+</nav>
+
+{% if tab == "summary" %}
+  {% if not stats.count %}
+    <section class="card"><div class="card-body empty-state"><h3>Waiting for the first response</h3>
+      <p class="muted">Share the link above. Charts and answers appear here as soon as people respond.</p></div></section>
+  {% endif %}
+  {% for it in stats["items"] %}
+  <section class="card fb-q">
+    <div class="card-head"><div><h2>{{ it.q.label }}{% if it.q.is_overall %} <span class="pill pill-info">Headline</span>{% endif %}</h2>
+      <p class="small muted">{{ it.answered }} of {{ stats.count }} answered</p></div>
+      {% if it.avg is defined %}<div class="fb-q-score">{{ score(it) }}{% if it.top == 5 %}{{ stars(it.avg) }}{% endif %}</div>{% endif %}
+      {% if it.yes_pct is defined and it.yes_pct is not none %}<div class="fb-q-score"><span class="score"><strong>{{ it.yes_pct }}%</strong><span>yes</span></span></div>{% endif %}
+    </div>
+    <div class="card-body">
+      {% if it.dist is defined %}{{ dist(it.dist, it.answered, " ★" if it.top == 5 else "") }}
+      {% elif it.yes is defined %}{{ dist([("Yes", it.yes), ("No", it.no)], it.answered) }}
+      {% elif it.options is defined %}{{ dist(it.options, it.answered) }}
+      {% elif it.texts is defined %}
+        {% if it.texts %}<ul class="fb-texts">{% for r, t in it.texts[:60] %}<li><p>{{ t }}</p><span class="small faint">{{ r.name or "Anonymous" }} · {{ r.submitted_at | ist }}</span></li>{% endfor %}</ul>
+        {% else %}<p class="muted">No answers yet.</p>{% endif %}
+      {% endif %}
+    </div>
+  </section>
+  {% endfor %}
+{% endif %}
+
+{% if tab == "responses" %}
+  {% for r in rows %}
+  <section class="card fb-response">
+    <div class="card-head"><div><h2>{{ r.name or "Anonymous" }}</h2><p class="small muted">{{ r.email or "" }}{% if r.email %} · {% endif %}{{ r.submitted_at | ist }}</p></div>
+      <span class="small faint">#{{ rows | length - loop.index0 }}</span></div>
+    <div class="card-body"><dl class="fb-answers">
+      {% for q in qs %}{% set v = r.answers.get(q.id | string) %}
+        {% if v not in (none, "", []) or not q.archived_at %}
+        <dt>{{ q.label }}{% if q.archived_at %} <span class="faint">(removed)</span>{% endif %}</dt>
+        <dd>{% if v in (none, "", []) %}<span class="faint">—</span>
+          {% elif q.kind == "rating" %}{{ stars(v) }} <span class="small muted">{{ v }}/5</span>
+          {% elif q.kind == "scale10" %}<strong>{{ v }}</strong><span class="small muted"> / 10</span>
+          {% elif q.kind == "yesno" %}<span class="pill {{ 'pill-success' if v == 'yes' else 'pill-danger' }}">{{ v | capitalize }}</span>
+          {% elif v is string %}<span class="prewrap">{{ v }}</span>{% else %}{{ v | join(", ") }}{% endif %}</dd>
+        {% endif %}
+      {% endfor %}
+    </dl></div>
+  </section>
+  {% else %}
+  <section class="card"><div class="card-body"><p class="muted">No responses yet.</p></div></section>
+  {% endfor %}
+{% endif %}
+
+{% if tab == "share" %}
+{% from "components/ui.html" import avatar %}
+{% from "feedback/_ui.html" import shared_card %}
+{% set cand_ids = candidates | map(attribute="id") | list %}
+{% set shared_ids = shares | map(attribute="employee_id") | list %}
+<div class="share-grid">
+  <form method="post" action="{{ url_for('feedback.share', form_id=form.id) }}" class="card share-form">
+    {{ empty.hidden_tag() }}
+    <div class="card-head"><div><h2>Share with the trainer</h2>
+      <p class="small muted">🔒 Only the scores in the preview and your note are shared — never individual answers, comments or who wrote them.</p></div></div>
+    <div class="card-body">
+      <div class="share-step"><span class="share-num">1</span><h3>Who should see it?</h3></div>
+      <div class="person-picks">
+        {% for p in candidates %}
+          <label class="person-pick">
+            <input type="checkbox" name="employee_ids" value="{{ p.id }}" checked>
+            {{ avatar(p.full_name, url_for('files.employee_photo', emp_id=p.id) if p.photo_file_id else None) }}
+            <span class="pp-text"><strong>{{ p.full_name }}</strong><span>{{ p.designation or (p.employee_type | title) }}{% if p.id in shared_ids %} · already shared{% endif %}</span></span>
+            <span class="pp-tick" aria-hidden="true">✓</span>
+          </label>
+        {% else %}
+          <p class="small muted">No trainer is linked to this form yet — pick someone below.</p>
+        {% endfor %}
+      </div>
+      <div class="pp-more">
+        <select name="employee_ids" aria-label="Add someone else">
+          <option value="">+ Add someone else…</option>
+          {% for p in people if p.id not in cand_ids %}<option value="{{ p.id }}">{{ p.full_name }}{% if p.designation %} · {{ p.designation }}{% endif %}</option>{% endfor %}
+        </select>
+      </div>
+
+      <div class="share-step"><span class="share-num">2</span><h3>Add a note <span class="faint">(optional)</span></h3></div>
+      <textarea id="share-note" class="share-note" name="note" rows="4" maxlength="2000"
+        placeholder="e.g. Students loved your hands-on sessions! A few asked for more practice problems — let us add those next batch.">{{ shares[0].note if shares and shares[0].note else "" }}</textarea>
+
+      <div class="share-step"><span class="share-num">3</span><h3>Approve</h3></div>
+      <div class="share-actions">
+        <button class="btn btn-primary btn-lg" type="submit" {{ "disabled" if not stats.count }}>✓ Approve &amp; share</button>
+        <span class="small muted">{% if not stats.count %}Available once responses come in.{% else %}They get a notification and see it under “My feedback”.{% endif %}</span>
+      </div>
+    </div>
+  </form>
+
+  <div class="share-side">
+    <div class="preview-label"><span>Live preview</span> exactly what they will see</div>
+    {{ shared_card(form.title, about, shared_preview, shares[0].note if shares else None, None, "share-note") }}
+
+    <section class="card shared-now">
+      <div class="card-head"><h2>Shared with</h2><span class="pill pill-info">{{ shares | length }}</span></div>
+      {% if shares %}
+      <ul class="shared-people">
+        {% for s in shares %}{% set e = share_emps.get(s.employee_id) %}
+          <li>
+            {{ avatar(e.full_name if e else "?", url_for('files.employee_photo', emp_id=e.id) if e and e.photo_file_id else None) }}
+            <span class="pp-text"><strong>{{ e.full_name if e else "—" }}</strong><span>since {{ s.created_at | ist }}</span></span>
+            <form method="post" action="{{ url_for('feedback.revoke', form_id=form.id, share_id=s.id) }}" class="inline">{{ empty.hidden_tag() }}
+              <button class="btn btn-sm" data-confirm="Stop sharing this summary?">Stop sharing</button></form>
+          </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <div class="card-body"><p class="muted small">Not shared with anyone yet.</p></div>
+      {% endif %}
+    </section>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

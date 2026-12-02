@@ -1,0 +1,11 @@
+<div class="page-head">
+  <div><h1>Settings</h1><p>Company details, bank accounts, email, lists and document numbering. All changes are logged.</p></div>
+</div>
+<nav class="tabs" aria-label="Settings sections">
+  <a href="{{ url_for('settings.company') }}" class="{{ 'active' if tab == 'company' }}">Company</a>
+  <a href="{{ url_for('settings.banks') }}" class="{{ 'active' if tab == 'banks' }}">Bank accounts</a>
+  <a href="{{ url_for('settings.mail_accounts') }}" class="{{ 'active' if tab == 'mail' }}">Mail accounts</a>
+  <a href="{{ url_for('settings.mail_rules') }}" class="{{ 'active' if tab == 'auto_mail' }}">Automatic emails</a>
+  <a href="{{ url_for('settings.lists') }}" class="{{ 'active' if tab == 'lists' }}">Lists &amp; categories</a>
+  <a href="{{ url_for('settings.numbering') }}" class="{{ 'active' if tab == 'numbering' }}">Document numbering</a>
+</nav>

@@ -1,0 +1,42 @@
+{% extends "layouts/app.html" %}
+{% block title %}Edit · {{ sub.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Correct student details</h1>
+    <p><span class="code">{{ sub.reg_no }}</span> · <a href="{{ url_for('students.form_detail', form_id=form.id) }}">{{ form.title }}</a></p></div>
+  <a class="btn" href="{{ url_for('students.submission', sub_id=sub.id) }}">Back</a>
+</div>
+<form method="post" class="card">
+  {{ empty.hidden_tag() }}
+  <div class="card-body form">
+    <p class="small muted">Fix typos the student reported. The name is printed exactly as written here on the certificate, the verify page and in emails. Every change is logged.</p>
+    <div class="grid grid-3">
+      <div class="field"><label for="full_name">Full name (on the certificate)</label>
+        <input id="full_name" name="full_name" value="{{ sub.full_name }}" maxlength="200" required></div>
+      <div class="field"><label for="email">Email</label><input id="email" name="email" type="email" value="{{ sub.email or '' }}" maxlength="254"></div>
+      <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" value="{{ sub.phone or '' }}" maxlength="15"></div>
+    </div>
+    {% set others = form.fields | rejectattr("key", "in", ["full_name", "email", "phone"]) | rejectattr("type", "in", ["image", "document"]) | list %}
+    {% if others %}
+    <h3 class="section-title">Other details</h3>
+    <div class="grid grid-3">
+      {% for f in others %}{% set v = sub.data.get(f.key) %}
+      <div class="field"><label for="x-{{ f.key }}">{{ f.label }}</label>
+        {% if f.type == "textarea" %}<textarea id="x-{{ f.key }}" name="x-{{ f.key }}" rows="2">{{ v or "" }}</textarea>
+        {% elif f.type in ("select", "yesno") %}
+          {% set opts = f.options if f.type == "select" else ["Yes", "No"] %}
+          <select id="x-{{ f.key }}" name="x-{{ f.key }}"><option value=""></option>
+            {% for o in opts %}<option {{ 'selected' if v == o }}>{{ o }}</option>{% endfor %}
+            {% if v and v not in opts %}<option selected>{{ v }}</option>{% endif %}</select>
+        {% else %}<input id="x-{{ f.key }}" name="x-{{ f.key }}" value="{{ v or '' }}" {{ 'type=date' if f.type == 'date' }}>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  <div class="card-body form-actions">
+    <a class="btn" href="{{ url_for('students.submission', sub_id=sub.id) }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save changes</button>
+  </div>
+</form>
+{% endblock %}

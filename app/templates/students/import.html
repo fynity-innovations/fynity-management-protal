@@ -1,0 +1,50 @@
+{% extends "layouts/app.html" %}
+{% block title %}Import students · {{ form.title }}{% endblock %}
+{% macro col_select(name, label, selected, required=False) %}
+  <div class="field"><label for="{{ name }}">{{ label }}</label>
+    <select id="{{ name }}" name="{{ name }}" {{ 'required' if required }}>
+      {% if not required %}<option value="">— none —</option>{% endif %}
+      {% for h in header %}<option value="{{ loop.index0 }}" {{ 'selected' if selected == loop.index0 }}>{{ h or ("Column " ~ loop.index) }}</option>{% endfor %}
+    </select></div>
+{% endmacro %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Import students</h1><p><a href="{{ url_for('students.form_detail', form_id=form.id) }}">{{ form.title }}</a> · bring in the responses of a Google Form.</p></div>
+  <a class="btn" href="{{ url_for('students.form_detail', form_id=form.id) }}">Back</a>
+</div>
+
+{% if not header %}
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ empty.hidden_tag() }}
+  <div class="card-head"><h2>1 · Upload the responses file</h2></div>
+  <div class="card-body form">
+    <p class="small">In Google Forms open <strong>Responses → ⋮ → Download responses (.csv)</strong> (or in the linked Google Sheet: <strong>File → Download → CSV</strong>), then upload it here.</p>
+    <div class="field"><label for="csv">CSV file</label><input id="csv" type="file" name="csv" accept=".csv,text/csv" required></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Next</button></div>
+  </div>
+</form>
+{% else %}
+<form method="post" class="card">
+  {{ empty.hidden_tag() }}
+  <textarea name="csv_text" hidden>{{ csv_text }}</textarea>
+  <div class="card-head"><div><h2>2 · Check the columns</h2><p class="small muted">{{ rows | length }} response{{ "s" if rows | length != 1 }} found. Every other column is kept with the student's details.</p></div></div>
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ col_select("name_col", "Student name (goes on the certificate)", guess.name, required=True) }}
+      {{ col_select("email_col", "Email (certificate is sent here)", guess.email) }}
+      {{ col_select("phone_col", "Phone", guess.phone) }}
+    </div>
+    <div class="field check"><label><input type="checkbox" name="approve" checked> <span>Approve all and issue certificate IDs now</span></label>
+      <div class="help">Untick to review each student first. Students already in this list (same email) are skipped.</div></div>
+    <div class="form-actions">
+      <a class="btn" href="{{ url_for('students.import_csv', form_id=form.id) }}">Choose another file</a>
+      <button class="btn btn-primary" type="submit">Import {{ rows | length }} student{{ "s" if rows | length != 1 }}</button></div>
+  </div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr>{% for h in header %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for r in rows[:8] %}<tr>{% for c in r[:header | length] %}<td class="small">{{ c | truncate(40) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  {% if rows | length > 8 %}<p class="card-body small muted">… and {{ rows | length - 8 }} more.</p>{% endif %}
+</form>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,29 @@
+{# Meetings card: schedule a meeting (goes on the main calendar) + list of scheduled meetings.
+   Used on client pages and project / workshop / program / event pages. #}
+{% macro meetings_card(meetings, next_url, client_id=None, engagement_id=None, engagement_options=None, now=None) %}
+<section class="card" id="meetings">
+  <div class="card-head"><div><h2>📅 Meetings</h2><p class="small muted">Scheduled meetings appear on the main calendar and dashboard.</p></div>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('calendar.new_meeting', engagement_id=engagement_id or '', client_id=client_id or '', next=next_url) }}">Schedule meeting</a>
+    <details class="inline-form" hidden><summary class="btn btn-sm">Quick add</summary><div class="dropdown open dropdown-wide">
+      <form method="post" action="{{ url_for('calendar.schedule') }}" class="form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="next" value="{{ next_url }}">
+        {% if client_id %}<input type="hidden" name="client_id" value="{{ client_id }}">{% endif %}
+        {% if engagement_id %}<input type="hidden" name="engagement_id" value="{{ engagement_id }}">{% endif %}
+        <div class="field req"><label for="m_title">Title</label><input id="m_title" name="title" required maxlength="200" placeholder="e.g. Review meeting with TPO"></div>
+        <div class="field req"><label for="m_when">Date &amp; time</label><input id="m_when" type="datetime-local" name="starts_at" required></div>
+        {% if engagement_options %}<div class="field"><label for="m_eng">About</label><select id="m_eng" name="engagement_id"><option value="">— General —</option>
+          {% for v, l in engagement_options %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>{% endif %}
+        <div class="field"><label for="m_loc">Where</label><input id="m_loc" name="location" maxlength="200" placeholder="Campus / Google Meet link"></div>
+        <div class="field"><label for="m_notes">Notes</label><input id="m_notes" name="notes" maxlength="500"></div>
+        <button class="btn btn-primary btn-sm" type="submit">Add to calendar</button>
+      </form></div></details></div>
+  {% if meetings %}<div class="card-body"><ul class="timeline">
+    {% for m in meetings %}{% set upcoming = now and m.starts_at > now %}
+      <li><a class="row-title" href="{{ url_for('calendar.meeting', event_id=m.id) }}">{{ m.title }}</a> {% if upcoming %}<span class="pill pill-info">Upcoming</span>{% endif %}
+        {% if m.meeting_url %}<a class="small" href="{{ m.meeting_url }}" target="_blank" rel="noopener noreferrer">Join link ↗</a>{% endif %}
+        <div class="small">{{ m.starts_at | ist }}{% if m.location %} · {{ m.location }}{% endif %}{% if m.eng_code and not engagement_id %} · {{ m.eng_code }}{% endif %}</div>
+        {% if m.notes %}<div class="small muted">{{ m.notes }}</div>{% endif %}</li>
+    {% endfor %}</ul></div>
+  {% else %}<div class="empty">No meetings scheduled yet.</div>{% endif %}
+</section>
+{% endmacro %}

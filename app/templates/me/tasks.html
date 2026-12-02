@@ -1,0 +1,76 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% set TONE = {"todo": "deactivated", "in_progress": "upcoming", "under_review": "pending", "completed": "paid", "on_hold": "on_hold"} %}
+{% set SL = dict(statuses) %}
+{% block title %}My tasks{% endblock %}
+{% macro task_head(t) %}
+  <div class="card-head"><div><h2>{{ t.title }}</h2>
+    <p class="small muted">{% if t.eng_code %}{{ t.eng_code }} · {{ t.eng_title }} · {% endif %}
+      Due <span class="{{ 'money-out' if t.due_date and t.due_date < today and t.status != 'completed' }}">{{ t.due_date | dmy or "—" }}</span>
+      · {{ t.priority | capitalize }} priority · by {{ t.created_by_name or "—" }}{% if t.people %} · for {{ t.people }}{% endif %}</p></div>
+    {{ status(TONE[t.status], SL[t.status]) }}</div>
+{% endmacro %}
+{% macro thread(t) %}
+  {% if t.description %}<p class="prewrap">{{ t.description }}</p>{% endif %}
+  {% if t.status != "completed" or comments.get(t.id) %}<div class="task-progress"><progress value="{{ t.progress_pct }}" max="100" aria-label="Progress"></progress><strong>{{ t.progress_pct }}%</strong></div>{% endif %}
+  {% for c, name in comments.get(t.id, []) %}<div class="task-comment"><strong>{{ name }}</strong> <span class="faint small">{{ c.created_at | ist }}</span><div>{{ c.body }}</div></div>{% endfor %}
+{% endmacro %}
+{% block content %}
+<div class="page-head"><div><h1>My tasks</h1><p>Your work, plus tasks you've given to others. Anyone can create a task for a colleague or an admin.</p></div>
+  <details class="inline-form tb-pop new-task-pop">
+    <summary class="btn btn-primary">＋ New task</summary>
+    <div class="pop pop-wide"><form method="post" class="form">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="create">
+      <div class="field"><label for="nt-title">Task <span class="req">*</span></label><input id="nt-title" name="title" required maxlength="200" placeholder="e.g. Share Day 2 slides with the batch"></div>
+      <div class="field"><label for="nt-desc">Details</label><textarea id="nt-desc" name="description" rows="3" maxlength="4000"></textarea></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="nt-due">Due date</label><input id="nt-due" type="date" name="due_date" min="{{ today.isoformat() }}"></div>
+        <div class="field"><label for="nt-pr">Priority</label><select id="nt-pr" name="priority">{% for v, l in priorities %}<option value="{{ v }}" {{ "selected" if v == "medium" }}>{{ l }}</option>{% endfor %}</select></div>
+      </div>
+      <div class="field"><label>Assign to <span class="req">*</span></label>
+        <div class="people-picks">
+          {% for a in admins %}<label class="person-pick person-pick-sm"><input type="checkbox" name="admin_assignees" value="{{ a.id }}">
+            <span class="avatar">{{ a.full_name[:1] }}</span><span class="pp-text"><strong>{{ a.full_name }}</strong><span>Admin</span></span><span class="pp-tick" aria-hidden="true">✓</span></label>{% endfor %}
+          {% for p in people %}<label class="person-pick person-pick-sm"><input type="checkbox" name="assignees" value="{{ p.id }}">
+            <span class="avatar">{{ p.full_name[:1] }}</span><span class="pp-text"><strong>{{ p.full_name }}{{ " (you)" if p.id == me_id }}</strong><span>{{ p.employee_type | title }}</span></span><span class="pp-tick" aria-hidden="true">✓</span></label>{% endfor %}
+        </div></div>
+      <button class="btn btn-primary" type="submit">Create task</button>
+    </form></div>
+  </details>
+</div>
+
+<nav class="tabs">
+  <a href="{{ url_for('me.tasks', tab='mine') }}" class="{{ 'active' if tab == 'mine' }}">Assigned to me ({{ mine | selectattr('status', 'ne', 'completed') | list | length }})</a>
+  <a href="{{ url_for('me.tasks', tab='created') }}" class="{{ 'active' if tab == 'created' }}">Created by me ({{ created | length }})</a>
+</nav>
+
+{% if tab == "mine" %}
+{% for t in mine %}
+<section class="card">{{ task_head(t) }}
+  <div class="card-body">
+    {{ thread(t) }}
+    {% if t.status != "completed" %}
+    <form method="post" class="inline-add">{{ empty.hidden_tag() }}<input type="hidden" name="task_id" value="{{ t.id }}"><input type="hidden" name="tab" value="mine">
+      <div class="field"><label for="st-{{ t.id }}">Status</label><select id="st-{{ t.id }}" name="status">
+        {% for v, l in statuses if v != "completed" %}<option value="{{ v }}" {{ "selected" if t.status == v }}>{{ "Done — send for review" if v == "under_review" else l }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="pg-{{ t.id }}">Progress %</label><input id="pg-{{ t.id }}" name="progress_pct" type="number" min="0" max="100" value="{{ t.progress_pct }}" class="w-num"></div>
+      <div class="field"><label for="cm-{{ t.id }}">Comment</label><input id="cm-{{ t.id }}" name="comment" placeholder="What did you do? (required when marking done)"></div>
+      <button class="btn btn-primary" type="submit">Update</button></form>
+    {% endif %}
+  </div></section>
+{% else %}<section class="card"><div class="card-body empty-state"><div class="empty-ico">☕</div><p class="muted">No tasks assigned to you.</p></div></section>{% endfor %}
+
+{% else %}
+{% for t in created %}
+<section class="card">{{ task_head(t) }}
+  <div class="card-body">
+    {{ thread(t) }}
+    <form method="post" class="inline-add">{{ empty.hidden_tag() }}<input type="hidden" name="task_id" value="{{ t.id }}"><input type="hidden" name="tab" value="created">
+      <div class="field grow"><label for="cc-{{ t.id }}">Comment</label><input id="cc-{{ t.id }}" name="comment" placeholder="{{ 'Closing note (required to close)' if t.status != 'completed' else 'Add a comment' }}"></div>
+      <button class="btn" type="submit" name="action" value="comment">Comment</button>
+      {% if t.status != "completed" %}<button class="btn btn-primary" type="submit" name="action" value="close">✓ Mark completed</button>
+      {% else %}<button class="btn" type="submit" name="action" value="reopen">Re-open</button>{% endif %}
+    </form>
+  </div></section>
+{% else %}<section class="card"><div class="card-body empty-state"><div class="empty-ico">📝</div><p class="muted">You haven't created any tasks yet. Use <strong>＋ New task</strong>.</p></div></section>{% endfor %}
+{% endif %}
+{% endblock %}

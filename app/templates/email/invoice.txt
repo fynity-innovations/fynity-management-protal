@@ -1,0 +1,14 @@
+Dear {{ invoice.bill_to_contact or invoice.bill_to_attention or invoice.bill_to_name }},
+
+{{ message }}
+
+Invoice: {{ invoice.invoice_no }}
+Date: {{ invoice.invoice_date | dmy }}{% if invoice.due_date %}
+Due date: {{ invoice.due_date | dmy }}{% endif %}
+Amount payable: ₹ {{ invoice.total_amount | inr }}
+
+The invoice is attached as a PDF. Bank details for payment are printed on it.
+
+Regards,
+{{ company.legal_name }}
+{{ company.phone or "" }}

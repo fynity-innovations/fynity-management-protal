@@ -1,0 +1,142 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% from "engagements/_macros.html" import rupees, pay_status %}
+{% from "components/chart.html" import bars %}
+{% from "engagements/_money_macros.html" import collect_bar, signed, pct_of %}
+{% set ENG_EP = {"project": "projects", "workshop": "workshops", "program": "programs", "event": "events"} %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="welcome">
+  <h1>Good to see you, {{ current_user.full_name.split()[0] }} 👋</h1>
+  <p>Contract value, money actually received and what's still pending — kept separate, never mixed.</p>
+</div>
+
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Contract value</div><div class="value sm">{{ rupees(overall.contract) }}</div>
+    <div class="stat-sub"><span>{{ overall.total }} engagements</span><span>{{ overall.counts.get('active', 0) }} active</span></div></div>
+  <div class="card stat"><div class="label">Cash received</div><div class="value sm money-in">{{ rupees(overall.received) }}</div>
+    <progress class="money" value="{{ overall.received }}" max="{{ overall.contract if overall.contract > 0 else 1 }}" aria-label="Received share"></progress></div>
+  <div class="card stat"><div class="label">Pending receivables</div><div class="value sm money-pending">{{ rupees(overall.pending) }}</div>
+    <div class="stat-sub"><span>{{ upcoming | length }} payment{{ "s" if upcoming | length != 1 }} due ≤ 30 days</span></div></div>
+  <div class="card stat"><div class="label">Bank balance</div><div class="value sm">{{ rupees(bank_total) }}</div>
+    <div class="stat-sub"><span>All active accounts</span><span>{{ employee_count }} staff logins</span></div></div>
+</div>
+
+<div class="grid grid-4">
+  {% for t, m in types.items() %}{% set d = by_type[t] %}
+    <a class="card stat" href="{{ url_for(m.endpoint ~ '.index') }}">
+      <div class="label">{{ m.plural }}</div><div class="value">{{ d.total }}</div>
+      <div class="stat-sub"><span>Active {{ d.counts.get('active', 0) }} · Upcoming {{ d.counts.get('upcoming', 0) }}</span>
+        <span class="money-in">{{ rupees(d.received) }}</span></div></a>
+  {% endfor %}
+</div>
+
+<section class="card"><div class="card-head"><h2>Expenses</h2><a class="btn btn-sm" href="{{ url_for('expenses.index') }}">All expenses</a></div>
+  <div class="card-body mini-grid">
+    {% for label, total, month, link, key in expense_boxes %}
+      <a class="mini-stat mini-{{ key }}" href="{{ link }}"><span class="mini-label">{{ label }}</span>
+        <strong>{{ rupees(total) }}</strong><span class="mini-sub">{{ rupees(month) }} this month</span></a>
+    {% endfor %}
+  </div></section>
+
+{% if profit_rows %}
+<section class="card">
+  <div class="card-head"><div><h2>Profit at a glance</h2>
+    <p class="small muted">Expected = budget − everything paid and still to pay (salaries, fees) · Actual = received − paid</p></div></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Project / workshop / program / event</th><th class="num">Budget</th><th class="th-recv">Received</th>
+      <th class="num">Paid</th><th class="num">Still to pay</th><th class="num">Expected profit</th><th class="num">Margin</th><th class="num">Actual profit</th></tr></thead>
+    <tbody>
+    {% for e, t in profit_rows %}
+      <tr><td class="td-name"><a class="row-title" href="{{ url_for(ENG_EP[e.type] ~ '.detail', eng_id=e.id) }}">{{ e.title }}</a>
+          <div class="small faint"><span class="code">{{ e.code }}</span> · {{ e.type | title }} · {{ e.status | humanize }}</div></td>
+        <td class="num">{{ rupees(t.budget) }}</td>
+        <td class="td-recv"><div class="recv-line"><span class="money-in">₹ {{ t.received | inr(0) }}</span><span class="small muted">{{ pct_of(t.received, t.budget) }}%</span></div>
+          {{ collect_bar(t.received, t.budget) }}</td>
+        <td class="num">{{ rupees(t.paid) }}</td>
+        <td class="num {{ 'money-pending' if t.still_to_pay > 0 }}">{{ rupees(t.still_to_pay) }}</td>
+        <td class="num"><strong>{{ signed(t.expected_profit) }}</strong></td>
+        <td class="num"><span class="pill {{ 'pill-success' if t.expected_profit > 0 else 'pill-danger' if t.expected_profit < 0 else 'pill-muted' }}">{{ pct_of(t.expected_profit, t.budget) }}%</span></td>
+        <td class="num">{{ signed(t.actual_profit) }}{% if t.settled %} <span class="pill pill-success">Final</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<section class="card"><div class="card-head"><h2>Coming up · next 30 days</h2><a class="btn btn-sm" href="{{ url_for('calendar.index') }}">Calendar</a></div>
+  {% if schedule %}<div class="card-body agenda">
+    {% for d, items in schedule %}
+      <div class="agenda-day{{ ' is-today' if d == today }}"><div class="agenda-date"><strong>{{ d.day }}</strong><span>{{ d.strftime("%b") }}</span><span>{{ "Today" if d == today else d.strftime("%a") }}</span></div>
+        <ul>{% for it in items %}<li><a class="cal-chip k-{{ it.kind }}" href="{{ it.link }}">{{ it.label }}</a></li>{% endfor %}</ul></div>
+    {% endfor %}</div>
+  {% else %}<div class="empty">Nothing scheduled in the next 30 days.</div>{% endif %}
+</section>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Cash in vs operating spend</h2><a class="btn btn-sm" href="{{ url_for('reports.show', key='monthly') }}">Report</a></div>
+    <div class="card-body">{{ bars(chart, "Cash income", "Operating spend") }}</div></section>
+  <section class="card"><div class="card-head"><h2>Needs your attention</h2></div><div class="card-body">
+    <ul class="list-plain todo-list">
+      <li><a href="{{ url_for('employees.applications') }}">Employee applications to approve</a><span class="count">{{ approvals.applications }}</span></li>
+      <li><a href="{{ url_for('expenses.index', claim='pending') }}">Expense claims to review</a><span class="count">{{ approvals.claims }}</span></li>
+      <li><a href="{{ url_for('attendance.leave') }}">Leave requests</a><span class="count">{{ approvals.leave }}</span></li>
+      <li><a href="{{ url_for('tasks.index', status='under_review') }}">Tasks waiting for review</a><span class="count">{{ approvals.tasks_review }}</span></li>
+      <li><a href="{{ url_for('invoices.index', status='overdue') }}">Overdue invoices{% if approvals.overdue_amount %} · {{ rupees(approvals.overdue_amount) }}{% endif %}</a><span class="count {{ 'money-out' if approvals.overdue_invoices }}">{{ approvals.overdue_invoices }}</span></li>
+      <li><a href="{{ url_for('tasks.index', status='overdue') }}">Overdue tasks</a><span class="count">{{ approvals.overdue_tasks }}</span></li>
+    </ul>
+    {% if announcements %}<h3 class="section-title">Announcements</h3>
+      {% for a in announcements %}<div class="announce"><strong>{{ a.title }}</strong><div class="small muted">{{ a.published_at | ist }}</div></div>{% endfor %}{% endif %}
+  </div></section>
+</div>
+
+{% if upcoming %}
+<section class="card">
+  <div class="card-head"><h2>Payments due in the next 30 days</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Due</th><th>For</th><th>Phase</th><th class="num">Balance</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for p in upcoming %}
+      <tr><td class="nowrap">{{ p.expected_date | dmy }}</td>
+          <td><a href="{{ url_for(types[p.type].endpoint ~ '.detail', eng_id=p.engagement_id, tab='payments') }}">{{ p.code }}</a> · {{ p.title }}</td>
+          <td>{{ p.name }}</td><td class="num">{{ rupees(p.balance) }}</td><td>{{ pay_status(p.payment_status) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+{% endif %}
+
+<div class="grid grid-2" id="below">
+  <section class="card">
+    <div class="card-head"><h2>Administrators</h2><a class="btn btn-sm" href="{{ url_for('settings.users') }}">Manage</a></div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Name</th><th>Status</th><th>Last sign-in</th></tr></thead>
+        <tbody>
+        {% for a in admins %}
+          <tr><td>{{ a.full_name }}<div class="small muted">{{ a.email }}</div></td>
+              <td>{{ status(a.status) }}</td>
+              <td class="small muted">{{ a.last_login_at | ist or "Never" }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>Recent activity</h2><a class="btn btn-sm" href="{{ url_for('settings.activity') }}">View all</a></div>
+    {% if recent %}
+      <div class="card-body">
+        <ul class="list-plain">
+        {% for log in recent %}
+          <li>{{ log | describe(user_names) }}
+              <div class="small faint">{{ log.occurred_at | ist }}</div></li>
+        {% endfor %}
+        </ul>
+      </div>
+    {% else %}
+      <div class="empty">No activity yet.</div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

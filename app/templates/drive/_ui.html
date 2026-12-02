@@ -1,0 +1,13 @@
+{# Drive icons (inline SVG, CSP-safe) #}
+{% macro ficon(k) -%}
+{% set colors = {"folder": "#7B2FBE", "image": "#0ea5e9", "video": "#E0229C", "audio": "#f59e0b", "pdf": "#dc2626",
+                 "sheet": "#16a34a", "slides": "#ea580c", "doc": "#2563eb", "zip": "#64748b", "file": "#64748b"} %}
+<span class="ficon ficon-{{ k }}" aria-hidden="true">
+{%- if k == "folder" -%}
+<svg viewBox="0 0 24 24"><path fill="{{ colors[k] }}" d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path fill="#fff" opacity=".25" d="M3 9h18v1H3z"/></svg>
+{%- else -%}
+<svg viewBox="0 0 24 24"><path fill="{{ colors.get(k, '#64748b') }}" d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z"/><path fill="#fff" opacity=".45" d="M14 2v5h5z"/>
+<text x="12" y="17.5" text-anchor="middle" font-size="5.2" font-weight="700" fill="#fff" font-family="Arial">{{ {"image": "IMG", "video": "VID", "audio": "AUD", "pdf": "PDF", "sheet": "XLS", "slides": "PPT", "doc": "DOC", "zip": "ZIP"}.get(k, "FILE") }}</text></svg>
+{%- endif -%}
+</span>
+{%- endmacro %}

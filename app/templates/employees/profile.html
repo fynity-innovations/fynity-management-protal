@@ -1,0 +1,161 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status, avatar %}
+{% from "employees/_pay_summary.html" import pay_cards %}
+{% from "components/agreement.html" import agreement_card, agreement_pill %}
+{% from "components/mail_history.html" import mail_history %}
+{% set ENG_EP = {"project": "projects", "workshop": "workshops", "program": "programs", "event": "events"} %}
+{% block title %}{{ emp.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="profile-head">
+    <details class="inline-form photo-menu">
+      <summary title="Change profile photo">{{ avatar(emp.full_name, url_for('files.employee_photo', emp_id=emp.id) if emp.photo_file_id else None, "avatar-xl") }}<span class="photo-edit">Change</span></summary>
+      <div class="dropdown open"><form method="post" enctype="multipart/form-data" action="{{ url_for('employees.photo', emp_id=emp.id) }}" class="form">
+        {{ photo_form.hidden_tag() }}
+        <div class="field">{{ photo_form.photo.label() }}{{ photo_form.photo(accept="image/png,image/jpeg,image/webp", **{"data-crop": "1", "data-crop-submit": "1"}) }}</div>
+        <button class="btn btn-primary btn-sm" type="submit">Upload photo</button></form></div>
+    </details>
+    <div><h1>{{ emp.full_name }}</h1>
+      <p><span class="code">{{ emp.employee_code }}</span> · {{ types.get(emp.employee_type) }}{% if emp.designation %} · {{ emp.designation }}{% endif %} · {{ status(emp.status) }}{% if emp.archived_at %} {{ status("deactivated", "Archived") }}{% endif %}
+        · <a href="{{ url_for('employees.profile', emp_id=emp.id, tab='agreement') }}" class="nodecor">Agreement: {{ agreement_pill(agreement_eff, agreement_expiring) }}</a></p></div>
+  </div>
+  <div class="filters">
+    <a class="btn btn-primary" href="{{ url_for('mail.compose', employee_id=emp.id, kind='welcome') }}">✉ Send email</a>
+    <a class="btn" href="{{ url_for('drive.index', employee=emp.id) }}">📁 Drive</a>
+    <a class="btn" href="{{ url_for('employees.edit', emp_id=emp.id) }}">Edit details</a>
+    <form method="post" action="{{ url_for('employees.login_access', emp_id=emp.id) }}" class="inline">{{ empty.hidden_tag() }}
+      <button class="btn">{% if not user %}Give portal access{% elif user.status == "pending_setup" %}Resend set-up link{% else %}Send password reset{% endif %}</button></form>
+    <a class="btn" href="{{ url_for('employees.profile', emp_id=emp.id, tab='work') }}">Change role / dates</a>
+    <form method="post" action="{{ url_for('employees.archive', emp_id=emp.id) }}" class="inline">{{ empty.hidden_tag() }}
+      <button class="btn {{ 'btn-danger' if not emp.archived_at }}" {% if not emp.archived_at %}data-confirm="Archive {{ emp.full_name }}? They're hidden from everyday lists but nothing is deleted. You can restore them from Employees → Show: Archived."{% endif %}>{{ "Archive" if not emp.archived_at else "Restore" }}</button></form>
+  </div>
+</div>
+
+<nav class="tabs">
+  {% for key, label in [("overview", "Overview"), ("personal", "Personal & bank"), ("work", "Employment"), ("agreement", "Agreement"), ("documents", "Documents"), ("emails", "Emails"), ("history", "History")] %}
+    <a href="{{ url_for('employees.profile', emp_id=emp.id, tab=key) }}" class="{{ 'active' if tab == key }}">{{ label }}</a>{% endfor %}
+</nav>
+
+{% if tab == "overview" %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>At a glance</h2></div><div class="card-body"><dl class="kv">
+    <dt>Email</dt><dd>{{ emp.email }}</dd><dt>Mobile</dt><dd>{{ emp.phone or "—" }}</dd>
+    <dt>Start date</dt><dd>{{ emp.joining_date | dmy or "—" }}</dd>
+    <dt>Expected end</dt><dd>{{ emp.expected_end_date | dmy or "Open-ended" }}{% if emp.joining_date and emp.expected_end_date %} <span class="small muted">({{ duration_label(emp.joining_date, emp.expected_end_date) }})</span>{% endif %}</dd>
+    <dt>Previous role</dt><dd>{{ emp.previous_role or "—" }}{% if emp.previous_company %} <span class="small muted">at {{ emp.previous_company }}</span>{% endif %}</dd>
+    <dt>Department</dt><dd>{{ emp.department or "—" }}</dd>
+    <dt>Employment</dt><dd>{{ (emp.employment_type or "—") | humanize }}</dd>
+    <dt>Reports to</dt><dd>{{ manager.full_name if manager else "—" }}</dd>
+    <dt>Work location</dt><dd>{{ emp.work_location or "—" }}</dd>
+    <dt>Portal login</dt><dd>{% if user %}{{ status(user.status) }}{% else %}<span class="muted">No access</span>{% endif %}</dd>
+    <dt>Skills</dt><dd>{% for name, kind in skills %}<span class="chip">{{ name }}</span> {% else %}—{% endfor %}</dd>
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Assignments</h2></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Engagement</th><th>Role</th><th>Dates</th><th>Status</th></tr></thead>
+      <tbody>{% for a in assignments %}
+        <tr><td><a href="{{ url_for(ENG_EP[a.type] ~ '.detail', eng_id=a.id) }}">{{ a.title }}</a><div class="small faint">{{ a.code }}{% if a.section_title %} · {{ a.section_title }}{% endif %}</div></td>
+          <td>{{ a.role | humanize }}</td><td class="small nowrap">{{ a.start_date | dmy or "—" }}</td><td>{{ status(a.status) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">Not assigned to anything yet — add them from a workshop or project's Team tab.</td></tr>{% endfor %}</tbody>
+    </table></div></section>
+</div>
+<div class="grid grid-4">
+  <a class="card stat" href="{{ url_for('attendance.person', emp_id=emp.id) }}"><div class="label">Approved working days</div><div class="value">{{ days_all.approved_days | qty }}</div><div class="stat-sub"><span>View history →</span></div></a>
+  <a class="card stat" href="{{ url_for('attendance.approvals', emp=emp.id) }}"><div class="label">Waiting approval</div><div class="value">{{ days_all.pending }}</div></a>
+  <div class="card stat"><div class="label">Leave days</div><div class="value">{{ days_all.leave }}</div></div>
+  <div class="card stat"><div class="label">Total payable</div><div class="value sm">₹ {{ pay.total_payable | inr(0) }}</div></div>
+</div>
+{{ pay_cards(pay, admin=True) }}
+{% endif %}
+
+{% if tab == "personal" %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Personal</h2></div><div class="card-body"><dl class="kv">
+    <dt>Name (as per Aadhaar)</dt><dd>{{ emp.name_as_aadhaar or emp.full_name }}</dd>
+    <dt>Date of birth</dt><dd>{{ emp.date_of_birth | dmy or "—" }}</dd><dt>Blood group</dt><dd>{{ emp.blood_group or "—" }}</dd>
+    <dt>Current address</dt><dd>{{ emp.current_address or "—" }}</dd><dt>Permanent address</dt><dd>{{ emp.permanent_address or "—" }}</dd>
+    {% for c in emergency %}<dt>Emergency</dt><dd>{{ c.name }} ({{ c.relationship or "" }}) · {{ c.phone }}</dd>{% endfor %}
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Identity &amp; bank 🔒</h2></div><div class="card-body">
+    <dl class="kv">
+      <dt>Aadhaar</dt><dd class="masked">{{ ("XXXX XXXX " ~ ident.aadhaar_last4) if ident and ident.aadhaar_last4 else "—" }}</dd>
+      <dt>PAN</dt><dd class="masked">{{ ident.pan_masked if ident and ident.pan_masked else "—" }}</dd>
+      <dt>Bank</dt><dd>{% if bank %}{{ bank.account_holder }} · {{ bank.bank_name }} {{ bank.branch or "" }}{% else %}—{% endif %}</dd>
+      <dt>Account · IFSC</dt><dd class="masked">{% if bank %}XXXXXX{{ bank.account_last4 }} · {{ bank.ifsc }}{% else %}—{% endif %}</dd>
+    </dl>
+    <div class="filters">
+      {% for what, label in [("aadhaar", "Show Aadhaar"), ("pan", "Show PAN"), ("bank", "Show full account no. (for salary transfer)")] %}
+        <form method="post" action="{{ url_for('employees.reveal', emp_id=emp.id, what=what) }}" class="inline">{{ empty.hidden_tag() }}
+          <button class="btn btn-sm" data-confirm="This view will be recorded in the activity log. Continue?">{{ label }}</button></form>
+      {% endfor %}
+    </div>
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Education</h2></div>
+    <div class="table-wrap"><table class="table"><thead><tr><th>Qualification</th><th>Institution</th><th>Year</th><th>Score</th></tr></thead>
+      <tbody>{% for e in education %}<tr><td>{{ e.degree }} {{ e.specialization or "" }}</td><td class="small">{{ e.college or "" }}<div class="muted">{{ e.university or "" }}</div></td>
+        <td>{{ e.passing_year or "" }}</td><td>{{ e.score | qty if e.score else "" }} {{ (e.score_type or "") | upper }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No education on record.</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="card"><div class="card-head"><h2>Links</h2></div><div class="card-body"><dl class="kv">
+    <dt>LinkedIn</dt><dd class="small">{{ emp.linkedin_url or "—" }}</dd><dt>GitHub</dt><dd class="small">{{ emp.github_url or "—" }}</dd>
+    <dt>Portfolio</dt><dd class="small">{{ emp.portfolio_url or "—" }}</dd><dt>Experience</dt><dd>{{ emp.experience_years | qty if emp.experience_years else "—" }} yrs {{ emp.previous_company or "" }}</dd>
+  </dl></div></section>
+</div>
+{% endif %}
+
+{% if tab == "work" %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Change employment details</h2></div><div class="card-body">
+    <form method="post" action="{{ url_for('employees.employment', emp_id=emp.id) }}" class="form" novalidate>
+      {{ emp_form.hidden_tag() }}
+      <div class="grid grid-2">{{ field(emp_form.employee_type) }}{{ field(emp_form.designation) }}{{ field(emp_form.department) }}{{ field(emp_form.employment_type) }}
+        {{ field(emp_form.joining_date) }}{{ field(emp_form.expected_end_date) }}
+        {{ field(emp_form.reporting_manager_id) }}{{ field(emp_form.status) }}{{ field(emp_form.work_location) }}
+        {{ field(emp_form.exit_date) }}{{ field(emp_form.exit_reason) }}{{ field(emp_form.effective_date) }}{{ field(emp_form.reason) }}</div>
+      <p class="small muted">Setting status to resigned, terminated or inactive switches off their portal login immediately.</p>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save changes</button></div>
+    </form>
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Employment history</h2></div><div class="card-body">
+    <ul class="timeline">{% for h in history %}
+      <li><strong>{{ h.effective_date | dmy }}</strong> · {{ h.change_type | humanize }}
+        {% if h.new_values %}<div class="small">{% for k, v in h.new_values.items() %}{{ k | humanize }}: {{ (h.old_values or {}).get(k, "—") }} → {{ v }}<br>{% endfor %}</div>{% endif %}
+        {% if h.reason %}<div class="small muted">{{ h.reason }}</div>{% endif %}</li>
+    {% else %}<li>No history.</li>{% endfor %}</ul>
+  </div></section>
+</div>
+{% endif %}
+
+{% if tab == "agreement" %}
+{{ agreement_card(agreement, agreement_eff, agreement_docs, url_for('agreements.edit', entity_type='employee', entity_id=emp.id), agreement_expiring) }}
+<p><a class="btn" href="{{ url_for('mail.compose', employee_id=emp.id, kind='agreement') }}">✉ Email the agreement to {{ emp.full_name.split()[0] }}</a></p>
+{% endif %}
+
+{% if tab == "emails" %}
+{{ mail_history(mails, url_for('mail.compose', employee_id=emp.id, kind='custom')) }}
+{% endif %}
+
+{% if tab == "documents" %}
+<section class="card"><div class="card-head"><h2>Documents</h2></div>
+  <div class="card-body">
+    <form method="post" action="{{ url_for('employees.upload_document', emp_id=emp.id) }}" enctype="multipart/form-data" class="inline-add">
+      {{ doc_form.hidden_tag() }}{{ field(doc_form.category) }}{{ field(doc_form.file) }}
+      <button class="btn btn-primary" type="submit">Upload</button></form>
+  </div>
+  <div class="table-wrap"><table class="table"><thead><tr><th>Document</th><th>File</th><th>Uploaded</th><th>Access</th></tr></thead>
+    <tbody>{% for link, file in docs %}
+      <tr><td>{{ doc_labels.get(link.category, link.category | humanize) }}</td>
+        <td><a href="{{ url_for('files.download', file_id=file.id) }}" target="_blank" rel="noopener">{{ file.original_name }}</a></td>
+        <td class="small nowrap">{{ link.created_at | ist }}</td>
+        <td>{{ status("rejected", "Restricted · downloads logged") if file.sensitivity == "restricted" else status("upcoming", "Confidential") }}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">No documents.</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+
+{% if tab == "history" %}
+<section class="card"><div class="card-head"><h2>Activity</h2></div><div class="card-body"><ul class="timeline">
+  {% for log in logs %}<li>{{ log.actor_name or "System" }} · {{ log.action | humanize | lower }} <span class="small faint">{{ log.occurred_at | ist }}</span>
+    {% if log.reason %}<div class="small">{{ log.reason }}</div>{% endif %}{% if log.related_refs and log.related_refs.field %}<div class="small muted">Viewed {{ log.related_refs.field }}</div>{% endif %}</li>
+  {% else %}<li>No activity.</li>{% endfor %}
+</ul></div></section>
+{% endif %}
+{% endblock %}

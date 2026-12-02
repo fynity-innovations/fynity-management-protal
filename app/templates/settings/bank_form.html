@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% block title %}{{ bank.name if bank else "New bank account" }}{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<form method="post" class="card" novalidate autocomplete="off">
+  {{ form.hidden_tag() }}
+  <div class="card-head"><h2>{{ bank.name if bank else "New bank account" }}</h2>
+    <a class="btn btn-sm" href="{{ url_for('settings.banks') }}">Back</a></div>
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.name) }}
+      {{ field(form.kind) }}
+      {{ field(form.bank_name) }}
+      {{ field(form.branch) }}
+      {{ field(form.ifsc) }}
+      {{ field(form.upi_id) }}
+    </div>
+    <h3 class="section-title">Account number</h3>
+    <div class="grid grid-3">
+      {{ field(form.account_no, help=("Stored encrypted. Currently ends in " ~ bank.account_last4 ~ " — leave blank to keep it.") if bank and bank.account_last4 else "Stored encrypted; only the last 4 digits are shown in lists.", autocomplete="off") }}
+      {{ field(form.account_no_confirm, autocomplete="off") }}
+    </div>
+    <h3 class="section-title">Opening balance</h3>
+    {% if balance_locked %}
+      <p class="small muted">Transactions exist for this account, so the opening balance is locked. Correct it with an adjustment transaction.</p>
+    {% endif %}
+    <div class="grid grid-3">
+      {{ field(form.opening_balance, help="Balance in the account on the date below, before any entries in the portal.") }}
+      {{ field(form.opening_date) }}
+    </div>
+    {{ checkbox(form.show_on_invoice, help="Only one account is printed on invoices; ticking this unticks the others.") }}
+    {{ checkbox(form.is_active) }}
+  </div>
+  <div class="card-body form-actions">
+    <a class="btn" href="{{ url_for('settings.banks') }}">Cancel</a>
+    <button class="btn btn-primary" type="submit">Save account</button>
+  </div>
+</form>
+{% endblock %}

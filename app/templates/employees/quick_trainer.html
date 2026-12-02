@@ -1,0 +1,58 @@
+{% extends "layouts/app.html" %}
+{% block title %}Quick trainer record{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Quick trainer record</h1>
+    <p>For a guest / past trainer who won't use the portal — just the basics, so their work and what they were paid are tracked.
+      No login is created; you can give them access later from their profile.</p></div>
+  <a class="btn" href="{{ url_for('employees.index') }}">Cancel</a>
+</div>
+<form method="post" novalidate>
+  {{ empty.hidden_tag() }}
+  <div class="builder-grid">
+    <div>
+      <section class="card"><div class="card-head"><h2>Trainer</h2></div><div class="card-body form">
+        <div class="grid grid-2">
+          <div class="field"><label for="full_name">Name <span class="req">*</span></label><input id="full_name" name="full_name" value="{{ values.get('full_name', '') }}" required maxlength="120" autofocus></div>
+          <div class="field"><label for="designation">Role</label><input id="designation" name="designation" value="{{ values.get('designation', 'Trainer') }}" maxlength="120"></div>
+          <div class="field"><label for="phone">Phone</label><input id="phone" name="phone" value="{{ values.get('phone', '') }}" inputmode="numeric" maxlength="10" data-digits data-phone></div>
+          <div class="field"><label for="email">Email</label><input id="email" type="email" name="email" value="{{ values.get('email', '') }}" maxlength="254"><div class="help">Optional.</div></div>
+          <div class="field"><label for="employee_type">Type</label><select id="employee_type" name="employee_type">
+            {% for v, l in [("trainer", "Trainer"), ("consultant", "Consultant"), ("employee", "Employee"), ("intern", "Intern")] %}<option value="{{ v }}" {{ "selected" if values.get('employee_type') == v }}>{{ l }}</option>{% endfor %}</select></div>
+        </div>
+      </div></section>
+
+      <section class="card"><div class="card-head"><h2>Work</h2></div><div class="card-body form">
+        <div class="grid grid-2">
+          <div class="field"><label for="engagement_id">Workshop / program / project / event</label><select id="engagement_id" name="engagement_id">
+            <option value="">— Not linked —</option>
+            {% for e in engs %}<option value="{{ e.id }}" {{ "selected" if values.get('engagement_id') == e.id | string }}>{{ e.code }} · {{ e.title[:55] }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="section_id">Section / centre</label>
+            <select id="section_id" name="section_id" data-filter-by="engagement_id" data-filter-attr="eng"><option value="">— Whole engagement —</option>
+            {% for s in sections %}<option value="{{ s.id }}" data-eng="{{ s.engagement_id }}" {{ "selected" if values.get('section_id') == s.id | string }}>{{ s.title }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="start_date">From</label><input id="start_date" type="date" name="start_date" value="{{ values.get('start_date', '') }}"></div>
+          <div class="field"><label for="end_date">To</label><input id="end_date" type="date" name="end_date" value="{{ values.get('end_date', '') }}"></div>
+          <div class="field"><label for="agreed_fee">Agreed fee (₹)</label><input id="agreed_fee" name="agreed_fee" inputmode="decimal" value="{{ values.get('agreed_fee', '') }}"></div>
+          <div class="field"><label for="notes">Notes</label><input id="notes" name="notes" value="{{ values.get('notes', '') }}" maxlength="300" placeholder="e.g. Took the Python sessions"></div>
+        </div>
+        <label class="q-check"><input type="checkbox" name="past" value="y" {{ "checked" if values.get('past') or not values.get('full_name') }}> The work is finished (mark as inactive)</label>
+      </div></section>
+    </div>
+
+    <aside class="builder-side">
+      <section class="card"><div class="card-head"><div><h2>Already paid?</h2><p class="small muted">Recorded as a trainer payment from the company account — it shows in expenses, the ledger and the workshop's profit.</p></div></div>
+        <div class="card-body form">
+          <div class="field"><label for="amount_paid">Amount paid (₹)</label><input id="amount_paid" name="amount_paid" inputmode="decimal" value="{{ values.get('amount_paid', '') }}" placeholder="0"></div>
+          <div class="field"><label for="paid_on">Paid on</label><input id="paid_on" type="date" name="paid_on" value="{{ values.get('paid_on', '') }}" max="{{ today.isoformat() }}"></div>
+          <div class="field"><label for="bank_account_id">From account</label><select id="bank_account_id" name="bank_account_id">
+            <option value="">—</option>{% for v, l in banks %}<option value="{{ v }}" {{ "selected" if values.get('bank_account_id') == v }}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="payment_method">Method</label><select id="payment_method" name="payment_method">
+            {% for v, l in methods %}<option value="{{ v }}" {{ "selected" if values.get('payment_method') == v }}>{{ l }}</option>{% endfor %}</select></div>
+          <div class="field"><label for="reference_no">Reference</label><input id="reference_no" name="reference_no" value="{{ values.get('reference_no', '') }}" maxlength="80"></div>
+        </div>
+        <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save trainer</button></div>
+      </section>
+    </aside>
+  </div>
+</form>
+{% endblock %}

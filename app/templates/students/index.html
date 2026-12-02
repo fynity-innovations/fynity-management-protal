@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% block title %}Students & certificates{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Students &amp; certificates</h1>
+    <p>One registration link per college, workshop, event or bootcamp. Every student gets an ID like <span class="code">FYN-26-2801</span>; it becomes their certificate number once you approve.</p></div>
+  <div class="filters">
+    <details class="inline-form tb-pop"><summary class="btn">⬇ Download all students</summary>
+      <div class="pop menu-pop">
+        <a class="menu-item" href="{{ url_for('students.export_all', export='xlsx') }}">📊 Excel (every form, all details)</a>
+        <a class="menu-item" href="{{ url_for('students.export_all', export='csv') }}">CSV</a></div></details>
+    <a class="btn" href="{{ url_for('students.certificates') }}">Certificates</a>
+    <a class="btn btn-primary" href="{{ url_for('students.edit') }}">+ New registration form</a>
+  </div>
+</div>
+
+<div class="grid grid-3">
+  <div class="card stat"><div class="label">Registration forms</div><div class="value">{{ forms | length }}</div></div>
+  <div class="card stat"><div class="label">Waiting for approval</div><div class="value {{ 'money-pending' if pending }}">{{ pending }}</div></div>
+  <a class="card stat stat-link" href="{{ url_for('students.certificates') }}"><div class="label">Valid certificates</div><div class="value money-in">{{ total_certs }}</div>
+    <div class="hint">Public check: {{ verify_url }}</div></a>
+</div>
+
+{% if forms %}
+<div class="fb-grid">
+  {% for f in forms %}{% set c = counts.get(f.id, {}) %}
+  <a class="card fb-card" href="{{ url_for('students.form_detail', form_id=f.id) }}">
+    <div class="fb-card-top">
+      <span class="pill {{ 'pill-success' if f.status == 'open' else 'pill-muted' }}">{{ "Open" if f.status == "open" else "Closed" }}</span>
+      <span class="pill pill-info">{{ purposes.get(f.purpose, f.purpose) }}</span>
+      {% if c.get("pending") %}<span class="pill pill-warning">{{ c.pending }} to approve</span>{% endif %}
+    </div>
+    <div class="reg-card-title">
+      {% if f.logo_file_id %}<img src="{{ url_for('public.reg_logo', form_id=f.id) }}" alt="">{% endif %}
+      <div><h3>{{ f.title }}</h3><p class="small muted">{{ f.college_name or "—" }}</p></div>
+    </div>
+    <div class="fb-card-stats">
+      <div><div class="fb-big">{{ c.get("pending", 0) + c.get("approved", 0) + c.get("rejected", 0) }}</div><div class="small muted">registered</div></div>
+      <div class="fb-rating"><div class="fb-big money-in">{{ c.get("approved", 0) }}</div><div class="small muted">certificates</div></div>
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<section class="card"><div class="card-body empty-state">
+  <div class="empty-ico" aria-hidden="true">🎓</div>
+  <h3>No registration forms yet</h3>
+  <p class="muted">Create one for a college workshop, event or bootcamp, upload the college logo, and share the link.</p>
+  <a class="btn btn-primary" href="{{ url_for('students.edit') }}">Create the first form</a>
+</div></section>
+{% endif %}
+{% endblock %}

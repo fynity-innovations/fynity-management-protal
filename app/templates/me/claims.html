@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% set TONE = {"submitted": "pending", "under_review": "pending", "approved": "upcoming", "reimbursement_pending": "upcoming",
+               "rejected": "rejected", "reimbursed": "paid"} %}
+{% block title %}Expense claims{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Expense claims</h1><p>Spent your own money for work? Claim it here with the receipt.</p></div></div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>New claim</h2></div><div class="card-body">
+    <form method="post" enctype="multipart/form-data" class="form" novalidate>{{ form.hidden_tag() }}
+      {{ field(form.description) }}
+      <div class="grid grid-2">{{ field(form.amount) }}{{ field(form.expense_date) }}{{ field(form.category_id) }}{{ field(form.engagement_id) }}
+        {{ field(form.payment_method) }}{{ field(form.receipt) }}</div>
+      {{ field(form.notes) }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Submit claim</button></div>
+    </form></div></section>
+  <section class="card"><div class="card-head"><h2>My claims</h2></div><div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Claim</th><th class="num">Amount</th><th>Status</th></tr></thead>
+    <tbody>{% for x in rows %}
+      <tr class="{{ 'reversed' if x.status == 'cancelled' }}"><td class="small nowrap">{{ x.expense_date | dmy }}</td>
+        <td>{{ x.description }}<div class="small faint code">{{ x.expense_no }}</div>{% if x.review_note %}<div class="small muted">{{ x.review_note }}</div>{% endif %}</td>
+        <td class="num">{{ rupees(x.amount, 2) }}</td><td class="keep">{{ status(TONE.get(x.claim_status, "deactivated"), labels.get(x.claim_status)) }}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">No claims yet.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

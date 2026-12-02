@@ -1,0 +1,52 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}{{ ("Edit " ~ eng.code) if eng else ("New " ~ meta.label | lower) }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ ("Edit " ~ eng.title) if eng else ("New " ~ meta.label | lower) }}</h1>
+    <p>{% if eng %}<span class="code">{{ eng.code }}</span>{% else %}A {{ meta.label | lower }} code is assigned automatically.{% endif %}</p></div>
+  <a class="btn" href="{{ url_for(ep('detail'), eng_id=eng.id) if eng else url_for(ep('index')) }}">Cancel</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.title, cls="span-2", autofocus=not eng) }}
+      {{ field(form.category) }}
+      {{ field(form.description, cls="span-all") }}
+    </div>
+
+    <h3 class="section-title">Client</h3>
+    <div class="grid grid-3">
+      <div class="field{% if form.client_id.errors %} has-error{% endif %}">
+        {{ form.client_id.label() }} {{ form.client_id() }}
+        <div class="help">Not listed? <a href="{{ url_for('clients.form') }}" target="_blank" rel="noopener">Add a client</a>, then reload.</div>
+      </div>
+      <div class="field">{{ form.primary_contact_id.label() }} {{ form.primary_contact_id(**{"data-filter-by": "client_id"}) }}</div>
+      {{ field(form.coordinator_id) }}
+    </div>
+
+    <h3 class="section-title">Schedule</h3>
+    <div class="grid grid-3">
+      {{ field(form.start_date) }}
+      {{ field(form.end_date) }}
+      {{ field(form.status) }}
+      {{ field(form.delivery_mode) }}
+      {{ field(form.location) }}
+      {{ field(form.participant_count, help="Set automatically from sections once sections are added." if etype == "workshop" else None) }}
+      {% if etype == "project" and eng %}{{ field(form.actual_end_date) }}{% endif %}
+    </div>
+
+    <h3 class="section-title">Money</h3>
+    <div class="grid grid-3">
+      {{ field(form.contract_value, help="Total agreed with the client. Money received is recorded separately against payment phases.") }}
+      {% if etype == "workshop" %}{{ field(form.per_student_cost) }}{% endif %}
+      {{ field(form.tax_rate_id) }}
+    </div>
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions">
+    <button type="submit" class="btn btn-primary">{{ "Save changes" if eng else "Create " ~ meta.label | lower }}</button>
+  </div>
+</form>
+{% endblock %}

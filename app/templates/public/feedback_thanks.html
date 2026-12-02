@@ -1,0 +1,10 @@
+{% extends "layouts/survey.html" %}
+{% block title %}Thank you{% endblock %}
+{% block card %}
+<div class="pub-card pub-center">
+  <div class="pub-check" aria-hidden="true">✓</div>
+  <h1>Thank you!</h1>
+  <p class="prewrap">{{ form.thank_you or "Your feedback has been recorded. It helps us get better every day." }}</p>
+  <p class="small muted">You can close this page now.</p>
+</div>
+{% endblock %}

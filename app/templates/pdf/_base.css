@@ -1,0 +1,25 @@
+/* Shared print styles for WeasyPrint PDFs. Carlito = metric-compatible Calibri (install fonts-crosextra-carlito). */
+@page {
+  size: A4;
+  margin: 16mm 18mm 18mm 18mm;
+  @bottom-center {
+    content: "Page " counter(page) " of " counter(pages);
+    font: 8pt Calibri, Carlito, sans-serif;
+    color: #9aa0a6;
+  }
+}
+* { box-sizing: border-box; }
+html { font-family: Calibri, Carlito, "DejaVu Sans", sans-serif; font-size: 10.5pt; color: #111; line-height: 1.35; }
+body { margin: 0; }
+p { margin: 0; }
+.rupee { font-family: "DejaVu Sans", sans-serif; font-size: .92em; } /* ₹ glyph fallback */
+.num { text-align: right !important; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.muted { color: #5f6368; }
+.b { font-weight: 700; }
+.i { font-style: italic; }
+
+.wordmark { font-size: 24pt; font-weight: 700; letter-spacing: .5px; color: #1d2a4d; }
+.logo img { height: 44px; width: auto; display: block; }
+.logo-lockup { display: inline-flex; align-items: center; gap: 8px; }
+.logo-lockup .logo-mark { height: 34px; width: auto; }
+.logo-lockup .wordmark { font-size: 22pt; color: #1A1A3A; letter-spacing: .3px; }

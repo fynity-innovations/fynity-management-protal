@@ -1,0 +1,44 @@
+# Local development stack:  docker compose up --build
+#   web   → http://localhost:5000  (Flask dev server, code hot-reloads from this folder)
+#   db    → Postgres 16 on localhost:5433  (fynity + fynity_test databases)
+#   redis → sessions / background jobs
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: fynity
+      POSTGRES_PASSWORD: fynity
+      POSTGRES_DB: fynity
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fynity"]
+      interval: 3s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+
+  web:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://fynity:fynity@db:5432/fynity
+      TEST_DATABASE_URL: postgresql+psycopg://fynity:fynity@db:5432/fynity_test
+      REDIS_URL: redis://redis:6379/0
+    command: flask run --host 0.0.0.0 --port 5000 --debug
+    ports:
+      - "5000:5000"
+    volumes:
+      - .:/app
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+
+volumes:
+  pgdata:

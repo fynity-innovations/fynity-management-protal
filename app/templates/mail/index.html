@@ -1,0 +1,134 @@
+{% extends "layouts/app.html" %}
+{% block title %}Mail{% endblock %}
+{% set keep = {"status": f.status or "", "trigger": f.trigger or "", "kind": f.kind or "", "account": f.account or "", "q": f.q} %}
+{% set datekey = "all" if all_dates else day.isoformat() %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Mail</h1><p>Every email the portal sent, tried to send, or skipped — automatic and manual.</p></div>
+  <div class="form-actions">
+    <a class="btn btn-sm" href="{{ url_for('settings.mail_accounts') }}">Mail accounts</a>
+    <a class="btn btn-sm" href="{{ url_for('settings.mail_rules') }}">Automatic emails</a>
+    <a class="btn btn-sm btn-primary" href="{{ url_for('mail.compose') }}">✉ Compose</a>
+  </div>
+</div>
+
+<section class="card day-bar">
+  <div class="card-body">
+    <form method="get" class="day-pick">
+      {% for k, v in keep.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <a class="btn btn-sm" href="{{ url_for('mail.index', date=prev_day.isoformat(), **keep) }}" aria-label="Previous day">‹</a>
+      <label class="day-input"><span class="sr-only">Date</span>
+        <input type="date" name="date" value="{{ day.isoformat() if not all_dates else '' }}" max="{{ today.isoformat() }}" data-autosubmit></label>
+      <a class="btn btn-sm {{ 'is-disabled' if day >= today }}" href="{{ url_for('mail.index', date=next_day.isoformat(), **keep) if day < today else '#' }}" aria-label="Next day" {{ 'aria-disabled=true tabindex=-1' if day >= today }}>›</a>
+      <a class="btn btn-sm {{ 'btn-primary' if day == today and not all_dates }}" href="{{ url_for('mail.index', **keep) }}">Today</a>
+      <a class="btn btn-sm {{ 'btn-primary' if all_dates }}" href="{{ url_for('mail.index', date='all', **keep) }}">All dates</a>
+    </form>
+  </div>
+</section>
+
+{% set n_sent, n_failed, n_skipped = counts.get("sent", 0), counts.get("failed", 0), counts.get("skipped", 0) %}
+<div class="grid grid-4">
+  <a class="card stat" href="{{ url_for('mail.index', **dict(keep, status='', date=datekey)) }}">
+    <div class="label">Total{{ " · all dates" if all_dates else (" · " ~ day.strftime("%d %b %Y")) }}</div>
+    <div class="value">{{ n_sent + n_failed + n_skipped }}</div></a>
+  <a class="card stat" href="{{ url_for('mail.index', **dict(keep, status='sent', date=datekey)) }}">
+    <div class="label">Sent</div><div class="value money-in">{{ n_sent }}</div></a>
+  <a class="card stat" href="{{ url_for('mail.index', **dict(keep, status='failed', date=datekey)) }}">
+    <div class="label">Failed</div><div class="value {{ 'money-out' if n_failed }}">{{ n_failed }}</div></a>
+  <a class="card stat" href="{{ url_for('mail.index', **dict(keep, status='skipped', date=datekey)) }}">
+    <div class="label">Skipped (switched off)</div><div class="value">{{ n_skipped }}</div></a>
+</div>
+
+{% if usage %}
+<section class="card">
+  <div class="card-head"><h2>Accounts today</h2></div>
+  <div class="card-body grid grid-{{ [usage | length, 3] | min }}">
+    {% for u in usage %}{% set pct = (u.sent * 100 // u.limit) if u.limit else 0 %}
+    <div><strong>{{ u.account.label }}</strong> <span class="small muted">{{ u.account.from_email }}</span>
+      <div class="small">{{ u.sent }} of {{ u.limit }} sent · <strong>{{ u.left }}</strong> left</div>
+      <div class="quota{{ ' full' if pct >= 100 else (' warn' if pct >= 80) }}"><span data-pct="{{ [pct, 100] | min }}"></span></div></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <div><h2>Emails{% if f.status %} · {{ f.status | humanize }}{% endif %}</h2>
+      <p class="small muted">{{ total }} email{{ "s" if total != 1 }}. Click one to read it.</p></div>
+    <form method="get" class="inline-add m-0">
+      <input type="hidden" name="date" value="{{ datekey }}">
+      <div class="field"><label class="sr-only" for="q">Search</label>
+        <input id="q" type="search" name="q" value="{{ f.q }}" placeholder="Search email, subject, text…"></div>
+      <select name="status" aria-label="Status" data-autosubmit>
+        <option value="">Any status</option>
+        {% for v, l in [("sent", "Sent"), ("failed", "Failed"), ("skipped", "Skipped")] %}<option value="{{ v }}" {{ 'selected' if f.status == v }}>{{ l }}</option>{% endfor %}
+      </select>
+      <select name="trigger" aria-label="Automatic or manual" data-autosubmit>
+        <option value="">Automatic &amp; manual</option>
+        <option value="auto" {{ 'selected' if f.trigger == 'auto' }}>Automatic</option>
+        <option value="manual" {{ 'selected' if f.trigger == 'manual' }}>Manual</option>
+      </select>
+      <select name="kind" aria-label="Type" data-autosubmit>
+        <option value="">All types</option>
+        {% for v, l in kinds.items() %}<option value="{{ v }}" {{ 'selected' if f.kind == v }}>{{ l }}</option>{% endfor %}
+      </select>
+      {% if accounts %}
+      <select name="account" aria-label="Account" data-autosubmit>
+        <option value="">All accounts</option>
+        {% for acc in accounts.values() %}<option value="{{ acc.id }}" {{ 'selected' if f.account == acc.id }}>{{ acc.label }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn btn-sm" type="submit">Search</button>
+      {% if f.q or f.status or f.trigger or f.kind or f.account %}<a class="btn btn-sm" href="{{ url_for('mail.index', date=datekey) }}">Clear</a>{% endif %}
+    </form>
+  </div>
+
+  {% if rows %}
+  <ul class="mail-list">
+    {% for m in rows %}
+    <li class="mail-item">
+      <details>
+        <summary>
+          <span class="mail-kind mail-kind-{{ m.kind }}">{{ kinds.get(m.kind, m.kind) }}</span>
+          <span class="mail-main"><strong>{{ m.subject }}</strong>
+            <span class="small muted">to {{ m.to_addr }}{% if m.cc %} · cc {{ m.cc }}{% endif %} · {{ m.sent_at | ist("%d-%m-%Y %I:%M %p") }}</span></span>
+          <span class="mail-state">
+            <span class="small faint">{{ "Automatic" if m.trigger == "auto" else "Manual" }}</span>
+            {% if m.status == "failed" %}<span class="pill pill-danger">Failed</span>
+            {% elif m.status == "skipped" %}<span class="pill pill-skipped">Skipped</span>
+            {% elif m.acknowledged_at %}<span class="pill pill-success">Acknowledged</span>
+            {% elif m.ack_requested %}<span class="pill pill-warning">Awaiting ack</span>
+            {% else %}<span class="pill pill-success">Sent</span>{% endif %}
+            {% if m.attachments %}<span class="small faint" title="{{ m.attachments | map(attribute='name') | join(', ') }}">📎 {{ m.attachments | length }}</span>{% endif %}
+          </span>
+        </summary>
+        <div class="mail-body">
+          <dl class="mail-meta">
+            <dt>Status</dt><dd>{{ m.status | humanize }}{% if m.error %} — <span class="{{ 'money-out' if m.status == 'failed' }}">{{ m.error }}</span>{% endif %}</dd>
+            <dt>From</dt><dd>{{ m.from_addr or "—" }}{% if m.account_id and accounts.get(m.account_id) %} <span class="small muted">({{ accounts[m.account_id].label }})</span>{% endif %}</dd>
+            <dt>To</dt><dd>{{ m.to_addr }}{% if m.cc %}<br>cc {{ m.cc }}{% endif %}</dd>
+            <dt>When</dt><dd>{{ m.sent_at | ist("%d-%m-%Y %I:%M:%S %p") }}</dd>
+            <dt>How</dt><dd>{% if m.trigger == "auto" %}Automatic{% if m.category %} · {{ categories.get(m.category, (m.category,))[0] }}{% endif %}{% else %}Manual{% if m.sent_by %} · sent by {{ senders.get(m.sent_by, "—") }}{% endif %}{% endif %}</dd>
+            <dt>Subject</dt><dd><strong>{{ m.subject }}</strong></dd>
+            {% if m.attachments %}<dt>Attached</dt><dd>{{ m.attachments | map(attribute="name") | join(", ") }}</dd>{% endif %}
+            {% if m.acknowledged_at %}<dt>Acknowledged</dt><dd class="money-in">{{ m.acknowledged_at | ist }}</dd>{% endif %}
+          </dl>
+          <p class="prewrap">{{ m.message }}</p>
+        </div>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
+  {% if pages > 1 %}
+  <div class="card-body form-actions">
+    {% if page > 1 %}<a class="btn btn-sm" href="{{ url_for('mail.index', page=page - 1, date=datekey, **keep) }}">‹ Newer</a>{% endif %}
+    <span class="small muted">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="btn btn-sm" href="{{ url_for('mail.index', page=page + 1, date=datekey, **keep) }}">Older ›</a>{% endif %}
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="empty">No emails {{ "match these filters" if (f.q or f.status or f.trigger or f.kind or f.account) else ("on this day" if not all_dates else "yet") }}.</div>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,21 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import checkbox %}
+{% from "employees/_details_fields.html" import details_sections %}
+{% block title %}{{ "Edit details · " ~ emp.full_name if emp else "Add employee / trainer" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  {% if emp %}<h1>Edit details · {{ emp.full_name }}</h1>
+    <p>{{ emp.employee_code }} · Role, designation and dates are changed from the <a href="{{ url_for('employees.profile', emp_id=emp.id, tab='work') }}">Work tab</a> so their history is kept.</p>
+  {% else %}<h1>Add employee / trainer</h1>
+    <p>Enter their details yourself — or share a <a href="{{ url_for('employees.invites') }}">registration link</a> and let them fill it in.
+       Name, email, mobile and role are required here; the rest can be added now or later.</p>{% endif %}</div>
+  <a class="btn" href="{{ url_for('employees.profile', emp_id=emp.id) if emp else url_for('employees.index') }}">Cancel</a></div>
+<form method="post" enctype="multipart/form-data" class="stack reg-form" novalidate>
+  {{ form.hidden_tag() }}
+  {{ details_sections(form, mode="admin", has_account=has_account, photo_url=photo_url, editing=emp is not none) }}
+  <section class="card reg-card"><div class="card-body form">
+    {% if not emp %}{{ checkbox(form.create_login) }}{% endif %}
+    <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">{{ "Save details" if emp else "Add employee" }}</button></div>
+  </div></section>
+</form>
+{% endblock %}

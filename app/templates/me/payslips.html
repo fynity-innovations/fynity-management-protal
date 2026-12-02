@@ -1,0 +1,14 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}My payslips{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>My payslips</h1><p>Only you and the administrators can see these.</p></div></div>
+<section class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Month</th><th>Payslip</th><th class="num">Net pay</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for p in rows %}
+    <tr><td><strong>{{ p.period_start.strftime("%B %Y") }}</strong></td><td class="code small">{{ p.payslip_no }}</td>
+      <td class="num">{{ rupees(p.net_pay, 2) }}</td><td>{{ status("paid", "Paid") if p.status == "paid" else status("upcoming", "Issued") }}</td>
+      <td class="num"><a class="btn btn-sm btn-primary" href="{{ url_for('me.payslip_pdf', ps_id=p.id) }}" target="_blank" rel="noopener">View PDF</a></td></tr>
+  {% else %}<tr><td colspan="5" class="empty">No payslips yet.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

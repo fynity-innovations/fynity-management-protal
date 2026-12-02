@@ -1,0 +1,66 @@
+{% extends "layouts/app.html" %}
+{% from "drive/_ui.html" import ficon %}
+{% block title %}Drive{% endblock %}
+{% block content %}
+{% set admin = current_user.role == "admin" %}
+<div class="drive-head">
+  <div><h1>{{ "Drive" if admin else "My drive" }}{% if filter_eng %} · {{ filter_eng.title }}{% elif filter_emp %} · {{ filter_emp.full_name }}{% endif %}</h1>
+    <p class="small muted">{% if admin %}Videos, images, PDFs, Word, Excel — share a folder or a single file with a team or a person.
+       {% else %}Folders and files the Fynity team shared with you.{% endif %}</p></div>
+  <div class="drive-toolbar">
+    {% if filter_eng or filter_emp %}<a class="btn" href="{{ url_for('drive.index') }}">All folders</a>{% endif %}
+    {% if admin %}
+    <details class="inline-form tb-pop">
+      <summary class="btn btn-primary">＋ New folder</summary>
+      <div class="pop"><form method="post" action="{{ url_for('drive.create') }}" class="form">{{ empty.hidden_tag() }}
+        <div class="field"><label for="name">Folder name</label><input id="name" name="name" required maxlength="120" placeholder="e.g. NEC workshop – materials"></div>
+        <div class="field"><label for="engagement_id">Share with team of</label><select id="engagement_id" name="engagement_id">
+          <option value="">— Admins only —</option>
+          {% for e in engs %}<option value="{{ e.id }}" {{ "selected" if eng_id == e.id }}>{{ e.code }} · {{ e.title[:34] }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="employee_id">Share with a person</label><select id="employee_id" name="employee_id">
+          <option value="">— Nobody —</option>
+          {% for p in people %}<option value="{{ p.id }}" {{ "selected" if emp_id == p.id }}>{{ p.full_name }}</option>{% endfor %}</select></div>
+        <button class="btn btn-primary btn-sm" type="submit">Create</button></form></div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+
+{% for title, folders in groups %}
+  {% if folders or not admin %}
+  <h2 class="drive-group">{{ title }} <span class="faint">{{ folders | length }}</span></h2>
+  {% if folders %}
+  <div class="drive-grid">
+    {% for f in folders %}{% set s = st.get(f.id, (0, 0)) %}
+      <a class="drive-tile drive-tile-sm" href="{{ url_for('drive.folder', folder_id=f.id) }}">
+        {{ ficon("folder") }}
+        <span class="drive-tile-text">
+          <span class="drive-tile-name">{{ f.name }}</span>
+          <span class="drive-tile-meta">{{ s[0] }} file{{ "s" if s[0] != 1 }}{% if s[1] %} · {{ human(s[1]) }}{% endif %}
+            {% if f.engagement_id and eng_map.get(f.engagement_id) %} · 👥 {{ eng_map[f.engagement_id].code }}{% endif %}
+            {% if f.employee_id and emp_map.get(f.employee_id) %} · 👤 {{ emp_map[f.employee_id].full_name }}{% endif %}</span>
+        </span>
+      </a>
+    {% endfor %}
+  </div>
+  {% elif not shared_files %}
+  <section class="card"><div class="card-body empty-state"><div class="empty-ico">📁</div>
+    <p class="muted">{{ "Nothing shared with you yet." if not admin else "No folders here yet." }}</p></div></section>
+  {% endif %}
+  {% endif %}
+{% endfor %}
+
+{% if shared_files %}
+<h2 class="drive-group">Files shared with you <span class="faint">{{ shared_files | length }}</span></h2>
+<section class="card drive-list"><ul class="drive-files">
+  {% for d in shared_files %}{% set k = kind(d.mime_type) %}
+  <li>
+    <a class="drive-file-main" href="{{ url_for('drive.download', file_id=d.id) }}" target="_blank" rel="noopener">{{ ficon(k) }}<span class="drive-file-name">{{ d.name }}</span></a>
+    <span class="small muted nowrap">{{ human(d.size_bytes) }}</span>
+    <span class="small muted nowrap">{{ d.uploaded_at | ist("%d %b %Y") }}</span>
+    <a class="icon-btn" href="{{ url_for('drive.download', file_id=d.id, download=1) }}" aria-label="Download {{ d.name }}" title="Download">⬇</a>
+  </li>
+  {% endfor %}
+</ul></section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "layouts/app.html" %}
+{% from "components/chart.html" import bars %}
+{% block title %}{{ rep.title }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ rep.title }}</h1><p>{{ label }} · {{ s | dmy }} to {{ e | dmy }}. {{ rep.description }}</p></div>
+  {% set extra = {} %}
+  {% if preset == "custom" %}{% set _ = extra.update({"from": s.isoformat(), "to": e.isoformat()}) %}{% endif %}
+  {% if opts.get("type") %}{% set _ = extra.update({"type": opts.type}) %}{% endif %}
+  {% if opts.get("engagement") %}{% set _ = extra.update({"engagement": opts.engagement | string}) %}{% endif %}
+  <div class="filters">
+    <a class="btn btn-primary" href="{{ url_for('reports.show', key=key, period=preset, format='pdf', **extra) }}">⬇ PDF</a>
+    <a class="btn" href="{{ url_for('reports.show', key=key, period=preset, format='xlsx', **extra) }}">⬇ Excel</a>
+    <a class="btn" href="{{ url_for('reports.show', key=key, period=preset, format='csv', **extra) }}">CSV</a>
+    <button class="btn" type="button" data-print>Print</button>
+    <a class="btn" href="{{ url_for('reports.index') }}">All reports</a></div></div>
+<section class="card no-print"><div class="card-body"><details class="filter-panel" {{ "open" if key in ("portfolio", "engagement") }}>{% include "components/_filter_summary.html" %}<form method="get" class="filters">
+  {% if key == "portfolio" %}<div class="field"><label for="type">Category</label><select id="type" name="type">
+    <option value="">All categories</option>{% for v, l in types.items() %}<option value="{{ v }}" {{ "selected" if opts.get('type') == v }}>{{ l }}</option>{% endfor %}</select></div>{% endif %}
+  {% if key == "engagement" %}<div class="field"><label for="engagement">Project / workshop / program / event</label><select id="engagement" name="engagement" data-autosubmit>
+    <option value="">— Choose —</option>{% for g in engs %}<option value="{{ g.id }}" {{ "selected" if opts.get('engagement') == g.id }}>{{ g.code }} · {{ g.title[:60] }}</option>{% endfor %}</select></div>{% endif %}
+  <div class="field"><label for="period">Period</label><select id="period" name="period">{% for v, l in presets %}<option value="{{ v }}" {{ "selected" if preset == v }}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="from">From (custom)</label><input id="from" type="date" name="from" value="{{ s.isoformat() }}"></div>
+  <div class="field"><label for="to">To (custom)</label><input id="to" type="date" name="to" value="{{ e.isoformat() }}"></div>
+  <button class="btn btn-primary" type="submit">Apply</button></form></details></div></section>
+{% if chart %}<section class="card"><div class="card-body">{{ bars(chart, rep.chart_labels[0], rep.chart_labels[1]) }}</div></section>{% endif %}
+{% for t in rep.tables %}
+<section class="card"><div class="card-head"><h2>{{ t.title }}</h2></div><div class="table-wrap"><table class="table">
+  <thead><tr>{% for c in t.columns %}<th class="{{ 'num' if loop.index0 in t.money }}">{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in t.rows %}<tr>{% for v in r %}{% set i = loop.index0 %}
+      <td class="{{ 'num' if i in t.money }}">{% if i in t.money and v is number %}₹ {{ v | inr }}{% elif v is not none and v.__class__.__name__ == 'date' %}{{ v | dmy }}{% else %}{{ v if v is not none else "—" }}{% endif %}</td>{% endfor %}</tr>
+    {% else %}<tr><td colspan="{{ t.columns | length }}" class="empty">No data for this period.</td></tr>{% endfor %}
+    {% if t.total_row and t.rows %}<tr class="totals-row">{% for v in t.total_row %}<td class="{{ 'num' if loop.index0 in t.money }}">{% if loop.index0 in t.money and v is number %}₹ {{ v | inr }}{% else %}{{ v }}{% endif %}</td>{% endfor %}</tr>{% endif %}
+  </tbody></table></div></section>
+{% endfor %}
+{% endblock %}

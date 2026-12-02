@@ -1,0 +1,6 @@
+Hello {{ name }},
+
+Thank you for registering with Fynity Innovations. We're unable to approve your application at this time.
+If you have questions, please reply to the person who sent you the registration link.
+
+— Fynity Innovations LLP

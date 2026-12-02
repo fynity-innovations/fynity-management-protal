@@ -1,0 +1,100 @@
+{#
+  Payslip PDF — matches Fynity's existing payslip (navy bands, gold rule, grey label cells).
+  Rendered once on publish from payslips.employee_snapshot + payslip_lines; never re-rendered from live data.
+#}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Payslip {{ payslip.payslip_no }}</title>
+<style>
+{% include "pdf/_base.css" %}
+:root { --navy: #1D2A4D; --gold: #C9A227; --label: #D9D9D9; --zebra: #F3F4F6; }
+html { font-size: 10pt; }
+.top { display: flex; justify-content: space-between; align-items: center; }
+.brand { text-align: right; }
+.brand .name { font-size: 15pt; font-weight: 700; color: var(--navy); }
+.brand .links { font-size: 8.5pt; color: #6b7280; }
+.title { margin-top: 18px; border-top: 3px solid var(--gold); background: var(--navy); color: #fff;
+         text-align: center; font-weight: 700; font-size: 12.5pt; padding: 9px; }
+.ref { text-align: right; font-size: 8.5pt; color: #6b7280; margin-top: 4px; }
+
+table { border-collapse: collapse; width: 100%; table-layout: fixed; }
+.info { margin-top: 18px; }
+.info th.band { background: var(--navy); color: #fff; text-align: left; padding: 6px 10px; font-size: 9.5pt;
+                border: 0.75pt solid var(--navy); letter-spacing: .3px; }
+.info td { border: 0.75pt solid #9ca3af; padding: 6px 10px; vertical-align: middle; }
+.info td.k { background: var(--label); font-weight: 700; }
+.c-k { width: 22%; } .c-v { width: 28%; }
+
+.pay { margin-top: 20px; }
+.pay th { background: var(--navy); color: #fff; padding: 6px 10px; font-size: 9.5pt; text-align: left;
+          border: 0.75pt solid var(--navy); letter-spacing: .3px; }
+.pay th.amt { text-align: right; }
+.pay td { padding: 5px 10px; border-left: 0.75pt solid #9ca3af; border-right: 0.75pt solid #9ca3af; }
+.pay td.amt { text-align: right; font-variant-numeric: tabular-nums; }
+.pay tr.last td { border-bottom: 0.75pt solid #9ca3af; }
+.pay tr.tot td { background: var(--zebra); font-weight: 700; border: 0.75pt solid #9ca3af; }
+.c-l { width: 32%; } .c-a { width: 18%; }
+
+.net { margin-top: 26px; display: flex; border: 1px solid var(--navy); }
+.net .k { flex: 0 0 62%; background: var(--navy); color: #fff; font-weight: 700; font-size: 12pt; padding: 12px; }
+.net .v { flex: 1; text-align: right; font-weight: 700; font-size: 16pt; color: var(--navy); padding: 8px 12px; }
+.words { margin-top: 8px; font-size: 9.5pt; }
+.foot { margin-top: 140px; text-align: center; font-style: italic; color: #6b7280; font-size: 9pt; }
+</style>
+</head>
+<body>
+{% set e = payslip.employee_snapshot %}
+<div class="top">
+  {% include "pdf/_logo.html" %}
+  <div class="brand">
+    <div class="name">{{ company.legal_name | upper }}</div>
+    <div class="links">{{ company.website }} &nbsp;|&nbsp; {{ company.emails[0] }}</div>
+  </div>
+</div>
+
+<div class="title">Payslip for {{ payslip.period_start.strftime("%B %Y") }}</div>
+{% if payslip.payslip_no %}<div class="ref">Payslip No: {{ payslip.payslip_no }}</div>{% endif %}
+
+<table class="info">
+  <colgroup><col class="c-k"><col class="c-v"><col class="c-k"><col class="c-v"></colgroup>
+  <tr><th class="band" colspan="4">EMPLOYEE INFORMATION</th></tr>
+  <tr><td class="k">Employee Name</td><td>{{ e.name }}</td><td class="k">Employee ID</td><td>{{ e.employee_code }}</td></tr>
+  <tr><td class="k">Designation</td><td>{{ e.designation }}</td><td class="k">Bank Name</td><td>{{ e.bank_name }}</td></tr>
+  <tr><td class="k">Date of Joining</td><td>{{ e.joining_date | dmy }}</td><td class="k">Bank A/c No.</td><td>{{ e.bank_account_display }}</td></tr>
+  <tr><td class="k">Work Location</td><td>{{ e.work_location }}</td><td class="k">Pay Date</td><td>{{ payslip.payment_date | dmy }}</td></tr>
+  {% if e.pan_masked or payslip.paid_days is not none %}
+  <tr><td class="k">PAN</td><td>{{ e.pan_masked or "—" }}</td>
+      <td class="k">Paid Days</td><td>{% if payslip.paid_days is not none %}{{ payslip.paid_days | qty }}{% if payslip.lop_days %} (LOP {{ payslip.lop_days | qty }}){% endif %}{% else %}—{% endif %}</td></tr>
+  {% endif %}
+</table>
+
+{% set earn = payslip.lines | selectattr("kind", "equalto", "earning") | list %}
+{% set ded  = payslip.lines | selectattr("kind", "equalto", "deduction") | list %}
+{% set rows = [earn | length, ded | length, 3] | max %}
+<table class="pay">
+  <colgroup><col class="c-l"><col class="c-a"><col class="c-l"><col class="c-a"></colgroup>
+  <tr><th>EARNINGS</th><th class="amt">AMOUNT (<span class="rupee">₹</span>)</th>
+      <th>DEDUCTIONS</th><th class="amt">AMOUNT (<span class="rupee">₹</span>)</th></tr>
+  {% for i in range(rows) %}
+  <tr class="{{ 'last' if loop.last }}">
+    <td>{{ earn[i].label if i < (earn | length) }}</td>
+    <td class="amt">{{ earn[i].amount | inr if i < (earn | length) }}</td>
+    <td>{{ ded[i].label if i < (ded | length) else "&nbsp;" | safe }}</td>
+    <td class="amt">{{ ded[i].amount | inr if i < (ded | length) }}</td>
+  </tr>
+  {% endfor %}
+  <tr class="tot"><td>Gross Total</td><td class="amt">{{ payslip.gross_earnings | inr }}</td>
+      <td>Total Deductions</td><td class="amt">{{ payslip.total_deductions | inr }}</td></tr>
+</table>
+
+<div class="net">
+  <div class="k">NET PAY</div>
+  <div class="v"><span class="rupee">₹</span> {{ payslip.net_pay | inr }}</div>
+</div>
+<p class="words"><span class="b">Amount in Words:</span> {{ payslip.net_pay | words }}</p>
+
+<p class="foot">This is a computer-generated payslip and does not require a signature or company stamp.</p>
+</body>
+</html>

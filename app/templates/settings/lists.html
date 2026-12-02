@@ -1,0 +1,78 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% macro toggle(kind, obj, text) -%}
+  <span class="chip {{ '' if obj.is_active else 'off' }}">{{ text }}
+    <form method="post" action="{{ url_for('settings.lists_toggle', kind=kind, obj_id=obj.id) }}">
+      {{ empty.hidden_tag() }}<button type="submit" title="{{ 'Disable' if obj.is_active else 'Enable' }}">{{ "Disable" if obj.is_active else "Enable" }}</button>
+    </form>
+  </span>
+{%- endmacro %}
+{% block title %}Lists & categories{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<p class="muted small">Disabled items stay on old records but can't be chosen for new ones. Nothing is deleted.</p>
+
+<section class="card" id="option">
+  <div class="card-head"><h2>Dropdown lists</h2></div>
+  <div class="card-body stack">
+    {% for code, items in options.items() %}
+      <div>
+        <h3>{{ labels[code] }}</h3>
+        <div class="chips">{% for o in items %}{{ toggle("option", o, o.label) }}{% endfor %}</div>
+      </div>
+    {% endfor %}
+    <form method="post" action="{{ url_for('settings.lists_add', kind='option') }}" class="inline-add">
+      {{ opt_form.hidden_tag() }}
+      {{ field(opt_form.list_code) }}
+      {{ field(opt_form.label) }}
+      <button class="btn btn-primary" type="submit">Add</button>
+    </form>
+  </div>
+</section>
+
+<section class="card" id="category">
+  <div class="card-head"><div><h2>Income &amp; expense categories</h2>
+    <p class="small muted">Used on every ledger entry. “Operating” categories count toward operating profit.</p></div></div>
+  <div class="card-body stack">
+    <div><h3>Income (money in)</h3>
+      <div class="chips">{% for c in cats if c.direction == "credit" %}{{ toggle("category", c, c.name ~ ("" if c.is_operating else " · non-operating")) }}{% endfor %}</div></div>
+    <div><h3>Expenses (money out)</h3>
+      <div class="chips">{% for c in cats if c.direction == "debit" %}{{ toggle("category", c, c.name ~ ("" if c.is_operating else " · non-operating")) }}{% endfor %}</div></div>
+    <form method="post" action="{{ url_for('settings.lists_add', kind='category') }}" class="inline-add">
+      {{ cat_form.hidden_tag() }}
+      {{ field(cat_form.direction) }}
+      {{ field(cat_form.name) }}
+      {{ checkbox(cat_form.is_operating) }}
+      <button class="btn btn-primary" type="submit">Add</button>
+    </form>
+  </div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card" id="tax">
+    <div class="card-head"><div><h2>Tax rates</h2><p class="small muted">Confirm GST treatment with your accountant.</p></div></div>
+    <div class="card-body">
+      <div class="chips">{% for t in taxes %}{{ toggle("tax", t, t.name ~ " (" ~ (t.rate | qty) ~ "%)") }}{% endfor %}</div>
+      <form method="post" action="{{ url_for('settings.lists_add', kind='tax') }}" class="inline-add">
+        {{ tax_form.hidden_tag() }}
+        {{ field(tax_form.name) }}
+        {{ field(tax_form.rate) }}
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+    </div>
+  </section>
+
+  <section class="card" id="skill">
+    <div class="card-head"><h2>Skills</h2></div>
+    <div class="card-body">
+      <div class="chips">{% for s in skills %}<span class="chip">{{ s.name }}{% if s.category %} <span class="faint small">· {{ s.category }}</span>{% endif %}&nbsp;</span>{% endfor %}</div>
+      <form method="post" action="{{ url_for('settings.lists_add', kind='skill') }}" class="inline-add">
+        {{ skill_form.hidden_tag() }}
+        {{ field(skill_form.name) }}
+        {{ field(skill_form.category) }}
+        <button class="btn btn-primary" type="submit">Add</button>
+      </form>
+    </div>
+  </section>
+</div>
+{% endblock %}

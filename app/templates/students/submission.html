@@ -1,0 +1,77 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% block title %}{{ sub.reg_no }} · {{ sub.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ sub.full_name }}</h1>
+    <p><span class="code">{{ sub.reg_no }}</span> · <a href="{{ url_for('students.form_detail', form_id=form.id) }}">{{ form.title }}</a> ·
+      {{ status({"pending": "pending", "approved": "approved", "rejected": "rejected"}[sub.status], {"pending": "Waiting for approval", "approved": "Approved", "rejected": "Rejected"}[sub.status]) }}</p></div>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('students.edit_submission', sub_id=sub.id) }}">Edit details</a>
+    <a class="btn" href="{{ url_for('students.form_detail', form_id=form.id) }}">Back</a></div>
+</div>
+
+<div class="builder-grid">
+  <section class="card">
+    <div class="card-head"><div><h2>Registration details</h2><p class="small muted">Submitted {{ sub.submitted_at | ist }}</p></div></div>
+    <div class="card-body">
+      {% set photo = sub.data.get("photo") %}
+      {% if photo is mapping %}<img class="reg-photo" src="{{ url_for('files.download', file_id=photo.file_id) }}" alt="Photo of {{ sub.full_name }}">{% endif %}
+      <dl class="fb-answers">
+        {% for f in form.fields %}{% set v = sub.data.get(f.key) %}
+          {% if f.key != "photo" %}
+          <dt>{{ f.label }}</dt>
+          <dd>{% if v is mapping %}<a href="{{ url_for('files.download', file_id=v.file_id) }}" target="_blank" rel="noopener">📎 {{ v.name }}</a>
+              {% elif f.type == "url" and v %}<a href="{{ v if v.startswith('http') else 'https://' ~ v }}" target="_blank" rel="noopener noreferrer">{{ v }}</a>
+              {% else %}{{ v if v else "—" }}{% endif %}</dd>
+          {% endif %}
+        {% endfor %}
+      </dl>
+    </div>
+  </section>
+
+  <aside class="builder-side">
+    {% if cert %}
+      <section class="card"><div class="card-head"><h2>Certificate</h2>
+        <span class="pill {{ 'pill-success' if cert.status == 'valid' else 'pill-danger' }}">{{ cert.status | title }}</span></div>
+        <div class="card-body">
+          <p class="code">{{ cert.cert_no }}</p>
+          <p class="small muted">{{ cert.event_name }} · issued {{ cert.issue_date | dmy }}</p>
+          <div class="form-actions"><a class="btn btn-primary btn-sm" href="{{ verify_link }}" target="_blank" rel="noopener">Open verify page</a>
+            <a class="btn btn-sm" href="{{ url_for('students.certificate_pdf', cert_id=cert.id) }}" target="_blank" rel="noopener">PDF</a>
+            <a class="btn btn-sm" href="{{ url_for('students.certificate', cert_id=cert.id) }}">Edit / revoke</a></div>
+          <p class="small {{ 'money-in' if cert.email_status == 'sent' else ('money-out' if cert.email_status == 'failed' else 'muted') }}">
+            {% if cert.email_status == "sent" %}Emailed {{ cert.emailed_at | ist }} to {{ cert.email_to }}
+            {% elif cert.email_status == "failed" %}Email failed: {{ cert.email_error }}
+            {% elif cert.email_status in ("queued", "sending") %}Email being sent…
+            {% else %}Not emailed yet — <a href="{{ url_for('students.send', form_id=form.id) }}">Send certificates</a>{% endif %}</p>
+        </div></section>
+    {% elif sub.status == "pending" %}
+      <form method="post" class="card">
+        {{ empty.hidden_tag() }}<input type="hidden" name="action" value="approve">
+        <div class="card-head"><div><h2>Approve &amp; issue certificate</h2><p class="small muted">Certificate number will be <strong>{{ sub.reg_no }}</strong>.</p></div></div>
+        <div class="card-body form">
+          <div class="field"><label for="event_name">Event name</label><input id="event_name" name="event_name" value="{{ form.event_name or form.title }}"></div>
+          <div class="grid grid-2">
+            <div class="field"><label for="event_start">From</label><input id="event_start" type="date" name="event_start" value="{{ form.event_start.isoformat() if form.event_start else '' }}"></div>
+            <div class="field"><label for="event_end">To</label><input id="event_end" type="date" name="event_end" value="{{ form.event_end.isoformat() if form.event_end else '' }}"></div>
+          </div>
+          <div class="field"><label for="department">Department</label><input id="department" name="department" value="{{ form.department or '' }}"></div>
+          <div class="grid grid-2">
+            <div class="field"><label for="cert_type">Type</label><select id="cert_type" name="cert_type">{% for k, l in cert_types.items() %}<option value="{{ k }}" {{ "selected" if form.cert_type == k }}>{{ l }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="issue_date">Issue date</label><input id="issue_date" type="date" name="issue_date"></div>
+          </div>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">✓ Approve &amp; issue</button></div>
+        </div>
+      </form>
+      <form method="post" class="card"><div class="card-body form">
+        {{ empty.hidden_tag() }}<input type="hidden" name="action" value="reject">
+        <div class="field"><label for="note">Reject — reason (internal)</label><input id="note" name="note" maxlength="300"></div>
+        <button class="btn btn-danger btn-sm" data-confirm="Reject this registration?">Reject</button>
+      </div></form>
+    {% else %}
+      <section class="card"><div class="card-body"><p class="muted">Rejected{% if sub.review_note %}: {{ sub.review_note }}{% endif %}.</p></div></section>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

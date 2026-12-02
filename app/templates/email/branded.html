@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>{{ subject }}</title>
+</head>
+{#- Deliberately plain: one small logo, simple text, one button, short footer. Heavy designs land in spam. -#}
+<body style="margin:0;padding:0;background:#f5f6f8;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f5f6f8;">
+  <tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #e5e7eb;border-radius:8px;">
+
+      <tr><td style="padding:20px 28px;border-bottom:1px solid #eef0f3;">
+        <img src="cid:fynity-logo" alt="{{ company.display_name or company.legal_name }}" height="30" style="display:block;height:30px;border:0;font:700 18px Arial,Helvetica,sans-serif;color:#1d1150;">
+      </td></tr>
+
+      <tr><td style="padding:24px 28px 4px;font:15px/1.6 Arial,Helvetica,sans-serif;color:#1f2937;">
+        {% for p in paragraphs %}<p style="margin:0 0 14px;">{{ p | replace("\n", "<br>" | safe) }}</p>{% endfor %}
+      </td></tr>
+
+      {% if facts %}
+      <tr><td style="padding:6px 28px 10px;">
+        {% if facts_title %}<p style="margin:0 0 8px;font:700 13px Arial,Helvetica,sans-serif;color:#111827;">{{ facts_title }}</p>{% endif %}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
+          {% for k, v in facts %}
+          <tr>
+            <td width="40%" style="padding:7px 0;border-bottom:1px solid #f0f1f4;font:13px/1.5 Arial,Helvetica,sans-serif;color:#6b7280;vertical-align:top;">{{ k }}</td>
+            <td style="padding:7px 0;border-bottom:1px solid #f0f1f4;font:13px/1.5 Arial,Helvetica,sans-serif;color:#111827;vertical-align:top;">{{ v }}</td>
+          </tr>
+          {% endfor %}
+        </table>
+      </td></tr>
+      {% endif %}
+
+      {% if ack_url or button %}
+      <tr><td style="padding:12px 28px 6px;">
+        {% if button %}<a href="{{ button[1] }}" style="display:inline-block;padding:11px 22px;background:#6d28d9;color:#ffffff;font:700 14px Arial,Helvetica,sans-serif;text-decoration:none;border-radius:6px;">{{ button[0] }}</a>{% endif %}
+        {% if ack_url %}<a href="{{ ack_url }}" style="display:inline-block;padding:10px 20px;{{ 'margin-left:8px;' if button }}border:1px solid #6d28d9;color:#6d28d9;font:700 14px Arial,Helvetica,sans-serif;text-decoration:none;border-radius:6px;">Acknowledge receipt</a>{% endif %}
+        {% if button %}<p style="margin:10px 0 0;font:12px/1.5 Arial,Helvetica,sans-serif;color:#6b7280;">If the button doesn't work, open this link:<br><a href="{{ button[1] }}" style="color:#6d28d9;word-break:break-all;">{{ button[1] }}</a></p>{% endif %}
+      </td></tr>
+      {% endif %}
+
+      {% if attachments %}
+      <tr><td style="padding:12px 28px 0;font:13px/1.5 Arial,Helvetica,sans-serif;color:#4b5563;">Attached: {{ attachments | join(", ") }}</td></tr>
+      {% endif %}
+
+      <tr><td style="padding:20px 28px 24px;font:14px/1.6 Arial,Helvetica,sans-serif;color:#1f2937;">
+        Regards,<br><strong>{{ sender or "Team Fynity" }}</strong><br>{{ company.legal_name }}
+      </td></tr>
+
+      <tr><td style="padding:14px 28px;border-top:1px solid #eef0f3;font:12px/1.6 Arial,Helvetica,sans-serif;color:#9ca3af;">
+        {% set addr = [company.address_line1, company.city, company.state, company.pincode] | select | join(", ") %}
+        {{ company.legal_name }}{% if addr %} · {{ addr }}{% endif %}<br>
+        {% if company.phone %}{{ company.phone }}{% endif %}{% if company.phone and company.email %} · {% endif %}{% if company.email %}<a href="mailto:{{ company.email }}" style="color:#9ca3af;">{{ company.email }}</a>{% endif %}{% if company.website %} · <a href="{{ company.website if company.website.startswith('http') else 'https://' ~ company.website }}" style="color:#9ca3af;">{{ company.website | replace("https://", "") | replace("http://", "") }}</a>{% endif %}
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body>
+</html>

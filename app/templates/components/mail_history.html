@@ -1,0 +1,45 @@
+{# Email history: list of EmailLog rows. Used on clients, projects/workshops, employees, invoices and payslips. #}
+{% set _KIND = {"invoice": "Invoice", "payslip": "Payslip", "welcome": "Welcome", "agreement": "Agreement",
+                "feedback": "Feedback", "custom": "Message", "invite": "Invite", "registration": "Registration",
+                "certificate": "Certificate", "task": "Task", "meeting": "Meeting", "assignment": "Assignment",
+                "notification": "Notification", "reminder": "Reminder", "account": "Sign-in"} %}
+
+{% macro mail_list(rows) %}
+<ul class="mail-list">
+  {% for m in rows %}
+  <li class="mail-item">
+    <details>
+      <summary>
+        <span class="mail-kind mail-kind-{{ m.kind }}">{{ _KIND.get(m.kind, m.kind) }}</span>
+        <span class="mail-main"><strong>{{ m.subject }}</strong>
+          <span class="small muted">to {{ m.to_addr }}{% if m.cc %} · cc {{ m.cc }}{% endif %} · {{ m.sent_at | ist }}</span></span>
+        <span class="mail-state">
+          {% if m.status == "failed" %}<span class="pill pill-danger" title="{{ m.error }}">Failed</span>
+          {% elif m.status == "skipped" %}<span class="pill pill-skipped" title="{{ m.error }}">Skipped</span>
+          {% elif m.acknowledged_at %}<span class="pill pill-success" title="Acknowledged {{ m.acknowledged_at | ist }}">✓ Acknowledged</span>
+          {% elif m.ack_requested %}<span class="pill pill-warning">Awaiting acknowledgement</span>
+          {% else %}<span class="pill pill-info">Sent</span>{% endif %}
+          {% if m.attachments %}<span class="small faint" title="{{ m.attachments | map(attribute='name') | join(', ') }}">📎 {{ m.attachments | length }}</span>{% endif %}
+        </span>
+      </summary>
+      <div class="mail-body">
+        <p class="prewrap">{{ m.message }}</p>
+        {% if m.attachments %}<p class="small muted">Attached: {{ m.attachments | map(attribute="name") | join(", ") }}</p>{% endif %}
+        {% if m.acknowledged_at %}<p class="small money-in">Acknowledged on {{ m.acknowledged_at | ist }}</p>{% endif %}
+        {% if m.status == "failed" %}<p class="small money-out">Not delivered: {{ m.error }}</p>{% endif %}
+        {% if m.status == "skipped" %}<p class="small muted">{{ m.error }}</p>{% endif %}
+      </div>
+    </details>
+  </li>
+  {% endfor %}
+</ul>
+{% endmacro %}
+
+{% macro mail_history(rows, compose_url=None, title="Emails") %}
+<section class="card">
+  <div class="card-head"><div><h2>{{ title }}</h2><p class="small muted">Everything sent from the portal, newest first.</p></div>
+    {% if compose_url %}<a class="btn btn-sm btn-primary" href="{{ compose_url }}">✉ Send email</a>{% endif %}</div>
+  {% if rows %}{{ mail_list(rows) }}
+  {% else %}<div class="card-body"><p class="muted">No emails sent yet.</p></div>{% endif %}
+</section>
+{% endmacro %}

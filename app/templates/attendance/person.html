@@ -1,0 +1,62 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% set TONE = {"approved": "approved", "submitted": "pending", "rejected": "rejected"} %}
+{% set ACTION = {"submitted": "Submitted", "resubmitted": "Re-submitted", "edited": "Edited by admin", "approved": "Approved",
+                 "rejected": "Rejected", "created_by_admin": "Added by admin", "correction_requested": "Correction requested",
+                 "correction_approved": "Correction approved", "correction_rejected": "Correction rejected"} %}
+{% block title %}Working days · {{ emp.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ emp.full_name }} · working days</h1>
+  <p>{{ emp.employee_code }} · {{ emp.employee_type | humanize }}{% if emp.joining_date %} · since {{ emp.joining_date | dmy }}{% endif %}{% if emp.expected_end_date %} until {{ emp.expected_end_date | dmy }}{% endif %}</p></div>
+  <div class="filters">
+    <a class="btn btn-sm" href="{{ url_for('attendance.person', emp_id=emp.id, month=prev.strftime('%Y-%m')) }}">‹ {{ prev.strftime("%b") }}</a>
+    <span class="pill pill-info">{{ month.strftime("%B %Y") }}</span>
+    <a class="btn btn-sm" href="{{ url_for('attendance.person', emp_id=emp.id, month=nxt.strftime('%Y-%m')) }}">{{ nxt.strftime("%b") }} ›</a>
+    <a class="btn" href="{{ url_for('employees.profile', emp_id=emp.id) }}">Profile</a></div></div>
+
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Approved days · {{ month.strftime("%b") }}</div><div class="value">{{ month_sum.approved_days | qty }}</div></div>
+  <div class="card stat"><div class="label">Approved days · total</div><div class="value">{{ all_sum.approved_days | qty }}</div></div>
+  <a class="card stat" href="{{ url_for('attendance.approvals', emp=emp.id) }}"><div class="label">Waiting for approval</div><div class="value">{{ all_sum.pending }}</div><div class="stat-sub"><span>{{ all_sum.corrections_pending }} correction{{ "s" if all_sum.corrections_pending != 1 }}</span></div></a>
+  <div class="card stat"><div class="label">Leave · absent (total)</div><div class="value">{{ all_sum.leave }} · {{ all_sum.absent }}</div></div>
+</div>
+
+<section class="card"><div class="card-head"><h2>{{ month.strftime("%B %Y") }}</h2></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Status</th><th>Workshop / project</th><th>Work done</th><th>Approval</th><th class="actions-h">Edit</th></tr></thead>
+    <tbody>{% for a in rows %}
+      <tr><td class="nowrap">{{ a.work_date | dmy }}<div class="small faint">{{ a.work_date.strftime("%a") }}</div></td>
+        <td>{{ labels.get(a.status) }}{% if a.check_in %}<div class="small faint">{{ a.check_in | ist("%H:%M") }}{% if a.check_out %}–{{ a.check_out | ist("%H:%M") }}{% endif %}</div>{% endif %}</td>
+        <td class="small">{{ a.eng_code or "—" }}</td><td class="small keep">{{ a.work_summary or "—" }}</td>
+        <td>{{ status(TONE.get(a.approval_status), a.approval_status | capitalize) }}{% if a.approver %}<div class="small faint">{{ a.approver }}</div>{% endif %}{% if a.review_note %}<div class="small muted">{{ a.review_note }}</div>{% endif %}</td>
+        <td class="num">
+          <details class="inline-form"><summary class="btn btn-sm">Edit</summary><div class="dropdown open dropdown-wide">
+            <form method="post" action="{{ url_for('attendance.mark') }}" class="form">{{ empty.hidden_tag() }}
+              <input type="hidden" name="employee_id" value="{{ emp.id }}"><input type="hidden" name="work_date" value="{{ a.work_date.isoformat() }}"><input type="hidden" name="back" value="person">
+              <div class="field"><label for="s{{ a.id }}">Status</label><select id="s{{ a.id }}" name="status">{% for v, l in statuses %}<option value="{{ v }}" {{ "selected" if v == a.status }}>{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="g{{ a.id }}">Workshop / project</label><select id="g{{ a.id }}" name="engagement_id"><option value="">—</option>{% for v, l in engagements %}<option value="{{ v }}" {{ "selected" if v == a.engagement_id | string }}>{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="w{{ a.id }}">Work done</label><input id="w{{ a.id }}" name="work_summary" value="{{ a.work_summary or '' }}" maxlength="500"></div>
+              <div class="field"><label for="r{{ a.id }}">Reason for change</label><input id="r{{ a.id }}" name="note" maxlength="300"></div>
+              <button class="btn btn-sm btn-primary" type="submit">Save &amp; approve</button></form></div></details></td></tr>
+    {% else %}<tr><td colspan="6" class="empty">Nothing recorded this month.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>History of changes</h2></div><div class="card-body">
+    <ul class="timeline">{% for h in history %}
+      <li><strong>{{ h.work_date | dmy }}</strong> · {{ ACTION.get(h.action, h.action | humanize) }} <span class="small faint">by {{ h.actor_name or "System" }} · {{ h.created_at | ist }}</span>
+        {% if h.old_values or h.new_values %}<div class="small">
+          {% for k in ["status", "work_summary", "engagement_id", "approval_status"] %}{% set o = (h.old_values or {}).get(k) %}{% set n = (h.new_values or {}).get(k) %}
+            {% if o != n and (o or n) %}{{ k | humanize }}: {{ (labels.get(o, o) if k == "status" else (eng_names.get(o, o) if k == "engagement_id" else o)) or "—" }} → {{ (labels.get(n, n) if k == "status" else (eng_names.get(n, n) if k == "engagement_id" else n)) or "—" }}<br>{% endif %}
+          {% endfor %}</div>{% endif %}
+        {% if h.note %}<div class="small muted">“{{ h.note }}”</div>{% endif %}</li>
+    {% else %}<li class="muted">No changes recorded yet.</li>{% endfor %}</ul>
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Leave requests</h2><a class="btn btn-sm" href="{{ url_for('attendance.leave') }}">All leave</a></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Dates</th><th>Type</th><th class="num">Days</th><th>Status</th></tr></thead>
+      <tbody>{% for r in leaves %}<tr><td class="small nowrap">{{ r.start_date | dmy }}{% if r.end_date != r.start_date %} – {{ r.end_date | dmy }}{% endif %}</td><td>{{ r.type_name }}</td><td class="num">{{ r.days | qty }}</td><td>{{ status(r.status) }}</td></tr>
+      {% else %}<tr><td colspan="4" class="empty">No leave requests.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

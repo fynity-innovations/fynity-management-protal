@@ -1,0 +1,9 @@
+{% extends "layouts/auth.html" %}
+{% block title %}Link expired{% endblock %}
+{% block card %}
+<h1>This link has expired</h1>
+<p class="lead">Password links work once and only for a limited time
+  ({{ "72 hours" if purpose == "password_setup" else "1 hour" }}).</p>
+<a class="btn btn-primary btn-block" href="{{ url_for('auth.forgot_password') }}">Request a new link</a>
+<p class="below"><a href="{{ url_for('auth.login') }}">Back to sign in</a></p>
+{% endblock %}

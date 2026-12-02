@@ -1,0 +1,132 @@
+{% extends "layouts/app.html" %}
+{% block title %}Activity log{% endblock %}
+{% macro day_label(d) -%}
+  {%- if d == today -%}Today{%- elif (today - d).days == 1 -%}Yesterday{%- else -%}{{ d.strftime("%A") }}{%- endif -%}
+  <span>{{ d.strftime("%d %b %Y") }}</span>
+{%- endmacro %}
+{% set keep = {"view": view, "module": f.module or "", "action": f.action or "", "actor": f.actor or "", "q": f.q} %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Activity log</h1><p>Every important change and every sign-in — who, what and when. Entries can't be edited or deleted.</p></div>
+</div>
+
+<section class="card day-bar">
+  <div class="card-body">
+    <form method="get" class="day-pick">
+      {% for k, v in keep.items() if v %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <a class="btn btn-sm" href="{{ url_for('settings.activity', date=prev_day.isoformat(), **keep) }}" aria-label="Previous day">‹</a>
+      <label class="day-input"><span class="sr-only">Date</span>
+        <input type="date" name="date" value="{{ day.isoformat() if not all_dates else '' }}" max="{{ today.isoformat() }}" data-autosubmit></label>
+      <a class="btn btn-sm {{ 'is-disabled' if day >= today }}" href="{{ url_for('settings.activity', date=next_day.isoformat(), **keep) if day < today else '#' }}" aria-label="Next day" {{ 'aria-disabled=true tabindex=-1' if day >= today }}>›</a>
+      <a class="btn btn-sm {{ 'btn-primary' if day == today and not all_dates }}" href="{{ url_for('settings.activity', **keep) }}">Today</a>
+      <a class="btn btn-sm {{ 'btn-primary' if all_dates }}" href="{{ url_for('settings.activity', date='all', **keep) }}">All dates</a>
+    </form>
+    {% if not all_dates %}
+    <div class="day-sum">
+      {% for d in days %}{% set c = counts[d] %}
+        <div class="day-sum-card{{ ' is-main' if loop.first }}">
+          <div class="day-sum-title">{{ day_label(d) }}</div>
+          <div class="day-sum-stats">
+            <span><strong>{{ c.activity }}</strong> changes</span>
+            <span><strong>{{ c.people | length }}</strong> people signed in</span>
+            <span class="{{ 'money-out' if c.failed }}"><strong>{{ c.failed }}</strong> failed sign-ins</span>
+          </div>
+        </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<nav class="tabs">
+  <a href="{{ url_for('settings.activity', **dict(keep, view='activity', date=('all' if all_dates else day.isoformat()))) }}" class="{{ 'active' if view == 'activity' }}">Changes</a>
+  <a href="{{ url_for('settings.activity', **dict(keep, view='logins', date=('all' if all_dates else day.isoformat()))) }}" class="{{ 'active' if view == 'logins' }}">Sign-ins ({{ logins | length }})</a>
+</nav>
+
+{% if view == "activity" %}
+<section class="card">
+  <div class="card-body">
+    <details class="filter-panel">{% include "components/_filter_summary.html" %}<form method="get" class="filters">
+      <input type="hidden" name="date" value="{{ 'all' if all_dates else day.isoformat() }}">
+      <div class="field"><label for="f-module">Module</label>
+        <select id="f-module" name="module"><option value="">All</option>
+          {% for m in modules %}<option value="{{ m }}" {{ "selected" if f.module == m }}>{{ m | humanize }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="f-action">Action</label>
+        <select id="f-action" name="action"><option value="">All</option>
+          {% for a in actions %}<option value="{{ a }}" {{ "selected" if f.action == a }}>{{ a | humanize }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="f-actor">By</label>
+        <select id="f-actor" name="actor"><option value="">Anyone</option>
+          {% for u in admins %}<option value="{{ u.id }}" {{ "selected" if f.actor == u.id | string }}>{{ u.full_name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="f-q">Record ID or text</label><input id="f-q" name="q" value="{{ f.q }}" placeholder="uuid, entity, reason"></div>
+      <button class="btn btn-primary" type="submit">Filter</button>
+      <a class="btn" href="{{ url_for('settings.activity', date=('all' if all_dates else day.isoformat())) }}">Clear</a>
+    </form></details>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Time (IST)</th><th>By</th><th>What happened</th><th>Record</th><th>Changes</th><th>Reason</th></tr></thead>
+      <tbody>
+      {% set ns = namespace(cur=None) %}
+      {% for log in page.items %}
+        {% set d = log.occurred_at | ist("%Y-%m-%d") %}
+        {% if d != ns.cur %}{% set ns.cur = d %}
+          <tr class="day-row"><td colspan="6">{% if not all_dates %}{{ day_label((log.occurred_at | ist("%Y-%m-%d")) | todate) }}{% else %}{{ log.occurred_at | ist("%A, %d %b %Y") }}{% endif %}</td></tr>
+        {% endif %}
+        <tr>
+          <td class="small nowrap">{{ log.occurred_at | ist("%H:%M:%S") }}</td>
+          <td>{{ log.actor_name or "System" }}<div class="small faint">{{ log.ip or "" }}</div></td>
+          <td>{{ log | describe(user_names) }}<div class="small muted">{{ log.module | humanize }} · {{ log.action | humanize }}</div></td>
+          <td class="small">{% if log.entity_type == "user" and log.entity_id in user_names %}{{ user_names[log.entity_id] }}{% else %}{{ log.entity_type | humanize }}{% endif %}
+            {% if log.entity_id %}<div class="faint"><code title="{{ log.entity_id }}">{{ (log.entity_id | string)[:8] }}</code></div>{% endif %}</td>
+          <td>
+            {% if log.old_values or log.new_values %}
+              <pre class="json">{% for k, v in (log.new_values or {}).items() %}{{ k }}: {{ (log.old_values or {}).get(k, "—") }} → {{ v }}
+{% endfor %}</pre>
+            {% elif log.related_refs %}<pre class="json">{{ log.related_refs | tojson }}</pre>{% endif %}
+          </td>
+          <td class="small">{{ log.reason or "" }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="empty">No activity {{ "on these two days" if not all_dates else "matches these filters" }}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.pages > 1 %}
+  <div class="pager">
+    <span class="small muted">Page {{ page.page }} of {{ page.pages }} · {{ page.total }} entries</span>
+    <span>
+      {% if page.has_prev %}<a class="btn btn-sm" href="{{ url_for('settings.activity', page=page.prev_num, date=('all' if all_dates else day.isoformat()), **keep) }}">Newer</a>{% endif %}
+      {% if page.has_next %}<a class="btn btn-sm" href="{{ url_for('settings.activity', page=page.next_num, date=('all' if all_dates else day.isoformat()), **keep) }}">Older</a>{% endif %}
+    </span>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<section class="card">
+  <div class="table-wrap">
+    <table class="table table-compact">
+      <thead><tr><th>Time (IST)</th><th>Who</th><th>Result</th><th>IP address</th><th>Device</th></tr></thead>
+      <tbody>
+      {% set ns = namespace(cur=None) %}
+      {% for lg in logins %}
+        {% set d = lg.occurred_at | ist("%Y-%m-%d") %}
+        {% if d != ns.cur %}{% set ns.cur = d %}
+          <tr class="day-row"><td colspan="5">{% if not all_dates %}{{ day_label(d | todate) }}{% else %}{{ lg.occurred_at | ist("%A, %d %b %Y") }}{% endif %}</td></tr>
+        {% endif %}
+        <tr>
+          <td class="small nowrap">{{ lg.occurred_at | ist("%H:%M:%S") }}</td>
+          <td>{{ user_names.get(lg.user_id) or lg.email_attempted }}<div class="small faint">{{ lg.email_attempted }}</div></td>
+          <td>{% if lg.success %}<span class="pill pill-success">Signed in</span>{% else %}<span class="pill pill-danger">Failed</span> <span class="small muted">{{ (lg.failure_reason or "") | humanize }}</span>{% endif %}</td>
+          <td class="small code">{{ lg.ip or "—" }}</td>
+          <td class="small" title="{{ lg.user_agent or '' }}">{{ lg.user_agent | device }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="5" class="empty">No sign-ins {{ "on these two days" if not all_dates else "yet" }}.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

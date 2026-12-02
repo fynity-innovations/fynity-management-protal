@@ -1,0 +1,77 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox, status %}
+{% block title %}Application · {{ f.get("full_name") or app_.email }}{% endblock %}
+{% block content %}
+<div class="page-head"><div>
+  <h1>{{ f.get("full_name") or app_.email }}</h1>
+  <p>{{ app_.email }} · {{ "via open sign-up" if not app_.invite_id else "via registration link" }}
+    · submitted {{ app_.submitted_at | ist or "not yet" }}</p></div>
+  <a class="btn" href="{{ url_for('employees.applications') }}">Back</a></div>
+
+{% if app_.status != "pending_approval" %}
+  <div class="callout"><h3>{{ app_.status | humanize }}</h3>
+    <p>{% if reviewer %}By {{ reviewer.full_name }} on {{ app_.reviewed_at | ist }}.{% endif %}
+       {% if app_.rejection_reason %} Reason: {{ app_.rejection_reason }}{% endif %}
+       {% if app_.employee_id %} <a href="{{ url_for('employees.profile', emp_id=app_.employee_id) }}">Open employee profile</a>{% endif %}</p></div>
+{% endif %}
+
+{% set photo = (files | selectattr(0, "equalto", "photo") | list | last) if files else None %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Personal</h2></div><div class="card-body">
+    {% if photo %}<div class="profile-photo-lg"><img src="{{ url_for('files.download', file_id=photo[1].id) }}" alt="Photo of {{ f.get('full_name') }}"></div>{% endif %}
+    <dl class="kv">
+    <dt>Name (as per Aadhaar)</dt><dd>{{ f.get("full_name") or "—" }}</dd>
+    <dt>Mobile</dt><dd>{{ f.get("phone") or "—" }}{% if f.get("alt_phone") %} · alt {{ f.get("alt_phone") }}{% endif %}</dd>
+    <dt>Date of birth</dt><dd>{{ f.get("date_of_birth") or "—" }}</dd>
+    <dt>Blood group</dt><dd>{{ f.get("blood_group") or "—" }}</dd>
+    <dt>Gender</dt><dd>{{ (f.get("gender") or "—") | humanize }}</dd>
+    <dt>Current address</dt><dd>{{ f.get("current_address") or "—" }}</dd>
+    <dt>Permanent address</dt><dd>{{ "Same as current" if f.get("same_address") else (f.get("permanent_address") or "—") }}</dd>
+    <dt>Emergency</dt><dd>{{ f.get("emergency_name") or "—" }} ({{ f.get("emergency_relationship") or "" }}) {{ f.get("emergency_phone") or "" }}</dd>
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Identity &amp; bank 🔒</h2></div><div class="card-body"><dl class="kv">
+    <dt>Aadhaar</dt><dd class="masked">{{ masked.aadhaar or "—" }}</dd>
+    <dt>PAN</dt><dd class="masked">{{ masked.pan or "—" }}</dd>
+    <dt>Bank</dt><dd>{{ masked.holder or "—" }} · {{ masked.bank or "" }} {{ masked.branch or "" }}</dd>
+    <dt>Account · IFSC</dt><dd class="masked">{{ masked.account or "—" }} · {{ masked.ifsc or "" }}</dd>
+  </dl><p class="small muted">Full numbers become visible (and every view is logged) on the employee profile after approval.</p></div></section>
+  <section class="card"><div class="card-head"><h2>Work &amp; education</h2></div><div class="card-body"><dl class="kv">
+    <dt>Previous role &amp; designation</dt><dd>{{ f.get("previous_role") or f.get("designation") or "—" }}</dd>
+    <dt>Experience</dt><dd>{{ f.get("experience_years") or "—" }} yrs {{ ("· " ~ f.get("previous_company")) if f.get("previous_company") else "" }}</dd>
+    <dt>Skills</dt><dd>{{ f.get("technical_skills") or "—" }}{% if f.get("soft_skills") %}<div class="small muted">{{ f.get("soft_skills") }}</div>{% endif %}</dd>
+    {% for i in range(3) if f.get("edu%d_degree" % i) %}
+      <dt>Education {{ i + 1 }}</dt><dd>{{ f.get("edu%d_degree" % i) }} {{ f.get("edu%d_specialization" % i) or "" }} — {{ f.get("edu%d_college" % i) or "" }} ({{ f.get("edu%d_year" % i) or "" }})</dd>
+    {% endfor %}
+    <dt>Links</dt><dd class="small">{{ f.get("linkedin_url") or "" }} {{ f.get("github_url") or "" }}</dd>
+  </dl></div></section>
+  <section class="card"><div class="card-head"><h2>Documents</h2></div><div class="card-body">
+    <ul class="list-plain">{% for cat, file in files %}
+      <li><a href="{{ url_for('files.download', file_id=file.id) }}" target="_blank" rel="noopener">{{ cat | humanize }}</a> <span class="small muted">{{ file.original_name }}</span></li>
+    {% else %}<li class="muted">No documents uploaded.</li>{% endfor %}</ul>
+  </div></section>
+</div>
+
+{% if app_.status == "pending_approval" %}
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><div><h2>Approve</h2>
+    <p class="small muted">Choose the role and dates. The employee ID (FYN1128xx) is generated when you approve.</p></div></div><div class="card-body">
+    <form method="post" class="form" novalidate>
+      {{ approve_form.hidden_tag() }}<input type="hidden" name="action" value="approve">
+      <div class="grid grid-2">{{ field(approve_form.employee_type) }}{{ field(approve_form.designation) }}
+        {{ field(approve_form.department) }}{{ field(approve_form.employment_type) }}
+        {{ field(approve_form.joining_date) }}{{ field(approve_form.expected_end_date) }}
+        {{ field(approve_form.work_location, cls="span-all") }}</div>
+      {{ checkbox(approve_form.create_login) }}
+      <div class="form-actions"><button class="btn btn-primary" type="submit" data-confirm="Approve and create the employee record?">Approve</button></div>
+    </form>
+  </div></section>
+  <section class="card"><div class="card-head"><h2>Reject</h2></div><div class="card-body">
+    <form method="post" class="form" novalidate>
+      {{ reject_form.hidden_tag() }}<input type="hidden" name="action" value="reject">
+      {{ field(reject_form.reason) }}
+      <div class="form-actions"><button class="btn btn-danger" type="submit" data-confirm="Reject this application?">Reject</button></div>
+    </form>
+  </div></section>
+</div>
+{% endif %}
+{% endblock %}

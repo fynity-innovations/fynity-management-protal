@@ -1,0 +1,43 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, checkbox %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Record payment · {{ eng.code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Record payment received</h1>
+    <p><span class="code">{{ eng.code }}</span> · {{ eng.title }} · {{ phase.name }}</p></div>
+  <a class="btn" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='payments') }}">Cancel</a>
+</div>
+
+<div class="receipt-summary">
+  <div><span class="small muted">Phase amount</span><strong>{{ rupees(phase.expected_amount, 2) }}</strong></div>
+  <div><span class="small muted">Already received</span><strong class="money-in">{{ rupees(phase.expected_amount - balance, 2) }}</strong></div>
+  <div><span class="small muted">Still due</span><strong class="money-pending">{{ rupees(balance, 2) }}</strong></div>
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    {% if duplicate_of %}
+    <div class="callout" role="alert">
+      <h3>This reference is already recorded</h3>
+      <p>The same payment reference appears on {{ duplicate_of }}. Recording it again would count the money twice.</p>
+      {{ checkbox(form.confirm_duplicate_reference) }}
+    </div>
+    {% endif %}
+    <div class="grid grid-3">
+      {{ field(form.amount, help="Enter what actually arrived. If it's less than the amount due, the rest stays pending.", autofocus=true) }}
+      {{ field(form.received_date) }}
+      {{ field(form.bank_account_id) }}
+      {{ field(form.payment_method) }}
+      {{ field(form.reference_no) }}
+      {{ field(form.proof) }}
+    </div>
+    {{ field(form.description) }}
+  </div>
+  <div class="card-body form-actions">
+    <span class="small muted">This also adds a credit entry to the ledger.</span>
+    <button class="btn btn-primary" type="submit">Record payment</button>
+  </div>
+</form>
+{% endblock %}

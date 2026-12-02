@@ -1,0 +1,22 @@
+{% extends "layouts/base.html" %}
+{% from "components/ui.html" import flashes %}
+{% block body %}
+<div class="auth">
+  <section class="auth-brand">
+    <img class="auth-logo" src="{{ url_for('static', filename='img/fynity-logo-bright.png') }}" alt="Fynity Innovations">
+    <div class="auth-hero">
+      <span class="auth-eyebrow">Fynity Team Portal</span>
+      <h2>Innovate <span class="grad-text">Beyond Limits</span></h2>
+      <p>Your personal workspace at Fynity Innovations — everything about your work, in one secure place.</p>
+    </div>
+    <p class="auth-foot">© {{ now_utc.year }} Fynity Innovations LLP · Learning &amp; Skilling · Technology Solutions · Products</p>
+  </section>
+  <section class="auth-panel">
+    <div class="auth-card">
+      <img class="auth-logo-mobile" src="{{ url_for('static', filename='img/fynity-logo.png') }}" alt="Fynity Innovations">
+      {{ flashes() }}
+      {% block card %}{% endblock %}
+    </div>
+  </section>
+</div>
+{% endblock %}

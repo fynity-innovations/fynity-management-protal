@@ -1,0 +1,49 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}{{ task.title if task else "New task" }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ task.title if task else "New task" }}</h1>
+  {% if task %}<p>Created {{ task.created_at | ist }}{% if task.completed_at %} · completed {{ task.completed_at | ist }}{% endif %}</p>{% endif %}</div>
+  <div class="filters">{% if task %}<form method="post" action="{{ url_for('tasks.archive', task_id=task.id) }}" class="inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn {{ 'btn-danger' if not task.archived_at }}" {% if not task.archived_at %}data-confirm="Archive this task? It's hidden from the task list but kept. Restore it any time from Show: Archived."{% endif %}>{{ "Archive" if not task.archived_at else "Restore" }}</button></form>{% endif %}
+    <a class="btn" href="{{ url_for('tasks.index') }}">Back to tasks</a></div></div>
+<div class="grid grid-2">
+  <form method="post" class="card" novalidate>{{ form.hidden_tag() }}
+    <div class="card-body form">
+      {{ field(form.title, autofocus=not task) }}{{ field(form.description) }}
+      <div class="grid grid-2">{{ field(form.engagement_id) }}{{ field(form.priority) }}{{ field(form.start_date) }}{{ field(form.due_date) }}
+        {{ field(form.status) }}{{ field(form.progress_pct) }}</div>
+      <div class="grid grid-2">
+        {{ field(form.assignees, help="Employees & trainers. Hold Ctrl (Cmd on Mac) to pick several.") }}
+        {{ field(form.admin_assignees, help="Fellow admins. Everyone assigned gets a notification.") }}
+      </div>
+      {{ field(form.completion_note, help="Required when you set the status to Completed. Admins and the creator are notified with it.") }}
+    </div>
+    <div class="card-body form-actions"><button class="btn btn-primary" type="submit">Save task</button></div>
+  </form>
+  {% if task %}
+  <div class="task-side">
+  <section class="card"><div class="card-head"><div><h2>Tracking</h2><p class="small muted">Every change, newest first — visible to all admins.</p></div>
+    <span class="pill {{ 'pill-success' if task.status == 'completed' else ('pill-danger' if task.due_date and task.due_date < today and task.status != 'completed' else 'pill-info') }}">{{ statuses.get(task.status) }}{% if task.due_date and task.due_date < today and task.status != 'completed' %} · overdue{% endif %}</span></div>
+    <div class="card-body">
+      <div class="task-progress"><progress value="{{ task.progress_pct }}" max="100" aria-label="Progress"></progress><strong>{{ task.progress_pct }}%</strong></div>
+      <p class="small muted">Due {{ task.due_date | dmy or "—" }}{% if task.completed_at %} · completed {{ task.completed_at | ist }}{% endif %}</p>
+      <ul class="timeline">{% for log in track %}
+        <li><strong>{{ log.actor_name or "System" }}</strong> · {{ {"create": "created the task", "update": "updated it", "progress": "posted progress", "archive": "archived it", "restore": "restored it"}.get(log.action, log.action | humanize | lower) }}
+          {% if log.new_values and log.new_values.get("status") %} → <span class="pill pill-muted">{{ statuses.get(log.new_values.status, log.new_values.status) }}</span>{% endif %}
+          {% if log.new_values and log.new_values.get("progress_pct") is not none %} <span class="small faint">{{ log.new_values.progress_pct }}%</span>{% endif %}
+          <div class="small faint">{{ log.occurred_at | ist }}</div></li>
+      {% else %}<li class="muted">No changes yet.</li>{% endfor %}</ul>
+    </div></section>
+  <section class="card" id="comments"><div class="card-head"><h2>Comments</h2></div><div class="card-body">
+    <ul class="timeline">{% for c, name in comments %}<li><strong>{{ name }}</strong> <span class="small faint">{{ c.created_at | ist }}</span><div>{{ c.body }}</div></li>
+      {% else %}<li class="muted">No comments yet.</li>{% endfor %}</ul>
+    <form method="post" class="form">{{ form.csrf_token }}
+      <div class="field"><label for="comment">Add a comment</label><textarea id="comment" name="comment" required maxlength="2000"></textarea></div>
+      <div class="form-actions"><button class="btn" type="submit">Post</button></div></form>
+  </div></section>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

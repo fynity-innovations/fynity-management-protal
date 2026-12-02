@@ -1,0 +1,83 @@
+{# Overview money block: budget, received, expenses, trainer salaries / fees, expected and actual profit.
+   Included by detail.html (overview tab); `money` comes from services/centres.summary(). #}
+{% from "engagements/_money_macros.html" import money_strip, split_bar, collect_bar, signed, pct_of %}
+{% set t = money.total %}
+{% set unit_pl = "centres" if etype == "program" else "sections" %}
+{% macro recv_pill(r) -%}
+  {% if r.recv_status == "received" %}<span class="pill pill-success">Received</span>
+  {% elif r.recv_status == "partial" %}<span class="pill pill-warning">Partly received</span>
+  {% else %}<span class="pill pill-danger">Not received</span>{% endif %}
+{%- endmacro %}
+
+<section class="card money-overview">
+  <div class="card-head">
+    <div><h2>Budget, costs &amp; profit</h2>
+      <p class="small muted">Expected = budget − everything paid and still to pay · Actual = received − paid</p></div>
+    {% if money.has_centres %}<a class="btn btn-sm" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='sections') }}">Full {{ unit_pl }} breakdown</a>{% endif %}
+  </div>
+  <div class="card-body">
+    {{ money_strip(t, ((money.rows | rejectattr("unassigned") | list | length) ~ " " ~ unit_pl) if money.has_centres else "") }}
+    {{ split_bar(t) }}
+    {% if money.unallocated > 0 %}
+    <div class="callout mt-12">
+      <h3>₹ {{ money.unallocated | inr(0) }} of the contract value isn't split into {{ unit_pl }}</h3>
+      <p class="small">Contract value {{ rupees(eng.contract_value) }} · {{ unit_pl | capitalize }} total {{ rupees(money.sections_budget) }}.
+        Add the missing {{ unit_pl }} (or students / fee), or make the contract value equal to the {{ unit_pl }} total.</p>
+      <div class="form-actions start">
+        <a class="btn btn-sm" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='sections') }}">Open {{ unit_pl }}</a>
+        <form method="post" action="{{ url_for(ep('sync_contract'), eng_id=eng.id) }}" class="inline">{{ empty.hidden_tag() }}
+          <button class="btn btn-sm" data-confirm="Set the contract value to {{ rupees(money.sections_budget) | striptags }}?">Use {{ unit_pl }} total ({{ rupees(money.sections_budget) }})</button></form>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>{{ "Centre" if etype == "program" else ("Section" if money.has_centres else "Budget line") }}</th><th>Trainer(s)</th>
+      <th class="num">Budget</th><th>Client payment</th><th class="num">Paid so far</th><th class="num">Still to pay</th>
+      <th class="num">Expected profit</th><th class="num">Actual profit</th></tr></thead>
+    <tbody>
+    {% for r in money.rows %}
+      {% set shared = r.unassigned and money.has_centres and not r.budget %}
+      <tr class="{{ 'muted-row' if shared }}">
+        <td><strong>{{ r.title }}</strong>
+          <div class="small faint nowrap">{% if r.start_date %}{{ r.start_date | dmy }}{% if r.end_date %} – {{ r.end_date | dmy }}{% endif %}{% endif %}</div></td>
+        <td class="small">{{ r.trainers | join(", ") if r.trainers else "—" }}</td>
+        <td class="num">{{ rupees(r.budget) if (r.budget or not shared) else "—" }}</td>
+        <td class="nowrap">{% if shared %}{% if r.received %}<span class="small">{{ rupees(r.received) }} untagged</span>{% else %}—{% endif %}
+          {% else %}<div class="recv-cell">{{ recv_pill(r) }}<span class="small muted">{{ pct_of(r.received, r.budget) }}%</span></div>
+            {{ collect_bar(r.received, r.budget) }}<div class="small faint">₹ {{ r.received | inr(0) }} of ₹ {{ r.budget | inr(0) }}</div>{% endif %}</td>
+        <td class="num">{{ rupees(r.paid) }}{% if r.salary or r.trainer %}<div class="small faint">salary {{ rupees(r.salary) }} · trainer {{ rupees(r.trainer) }}</div>{% endif %}</td>
+        <td class="num {{ 'money-pending' if r.still_to_pay > 0 }}">{{ rupees(r.still_to_pay) }}</td>
+        <td class="num"><strong>{{ signed(r.expected_profit) }}</strong></td>
+        <td class="num">{{ signed(r.actual_profit) }}</td>
+      </tr>
+    {% endfor %}
+    {% if money.rows | length > 1 %}
+      <tr class="totals-row"><td>Total</td><td></td><td class="num">{{ rupees(t.budget) }}</td><td class="small">{{ rupees(t.received) }} received</td>
+        <td class="num">{{ rupees(t.paid) }}</td><td class="num">{{ rupees(t.still_to_pay) }}</td>
+        <td class="num">{{ signed(t.expected_profit) }}</td><td class="num">{{ signed(t.actual_profit) }}</td></tr>
+    {% endif %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div><h2>Trainers &amp; their pay</h2>
+    <p class="small muted">Trainers assigned to a {{ "centre" if etype == "program" else "section" }} or the team. Salary is counted for the months they work here; fees from the agreed fee.</p></div>
+    <a class="btn btn-sm" href="{{ url_for(ep('detail'), eng_id=eng.id, tab='team') }}">Team</a></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Trainer</th><th>{{ "Centre" if etype == "program" else "Section" }}</th><th class="num">Planned salary</th><th class="num">Salary paid</th>
+      <th class="num">Agreed fee</th><th class="num">Paid to them</th><th class="num">Still due</th></tr></thead>
+    <tbody>
+    {% for p in money.tracker %}
+      {% set due = (p.variance if p.variance and p.variance > 0 else 0) + p.fee_due %}
+      <tr><td><a href="{{ url_for('employees.profile', emp_id=p.employee_id) }}">{{ p.name }}</a></td><td class="small">{{ p.centre }}</td>
+        <td class="num">{{ rupees(p.planned) if p.planned is not none else "—" }}</td><td class="num">{{ rupees(p.salary) }}</td>
+        <td class="num">{{ rupees(p.fee) if p.fee else "—" }}</td><td class="num">{{ rupees(p.paid_to) }}</td>
+        <td class="num">{% if due > 0 %}<span class="money-pending">{{ rupees(due) }}</span>{% elif p.salary or p.paid_to %}<span class="pill pill-success">Paid</span>{% else %}<span class="faint">—</span>{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">No trainers yet. Pick a trainer when you add a {{ "centre" if etype == "program" else "section" }}, or add them on the Team tab.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>

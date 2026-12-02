@@ -1,0 +1,8 @@
+<div class="error-page">
+  <div>
+    <div class="code">{{ code }}</div>
+    <h1>{{ title }}</h1>
+    <p class="muted">{{ text }}</p>
+    <p class="below"><a class="btn" href="{{ url_for('core.index') if current_user and current_user.is_authenticated else url_for('auth.login') }}">Go to home</a></p>
+  </div>
+</div>

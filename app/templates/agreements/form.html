@@ -1,0 +1,34 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% set who = obj.title if entity_type == "engagement" else obj.full_name %}
+{% set code = obj.code if entity_type == "engagement" else obj.employee_code %}
+{% block title %}Agreement · {{ code }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Update" if ag else "Add" }} agreement</h1>
+    <p><span class="code">{{ code }}</span> · {{ who }}
+      · {{ obj.type | title if entity_type == "engagement" else (obj.employee_type | title) }}</p></div>
+  <a class="btn" href="{{ back }}">Cancel</a>
+</div>
+<form method="post" enctype="multipart/form-data" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    <div class="grid grid-3">
+      {{ field(form.title, cls="span-2") }}
+      {{ field(form.agreement_no) }}
+      {{ field(form.status) }}
+      {{ field(form.signed_on, help="Required once the status is Signed.") }}
+      {{ field(form.amount, help=("Defaults to the contract value." if entity_type == "engagement" else "Fee / salary agreed, if any.")) }}
+      {{ field(form.valid_from) }}
+      {{ field(form.valid_until) }}
+      {{ field(form.payment_terms) }}
+      {{ field(form.terms, cls="span-all", help=("Deliverables, scope and conditions agreed with the client." if entity_type == "engagement" else "Visible to the person on their My profile page.")) }}
+      {{ field(form.notes, cls="span-all") }}
+      {{ field(form.file, cls="span-all", help=("Uploading a new copy keeps the earlier ones as history." if docs else "PDF, JPG, PNG or WEBP, up to 5 MB.")) }}
+    </div>
+    {% if docs %}<p class="small muted">On file: {% for link, file in docs %}<a href="{{ url_for('files.download', file_id=file.id) }}" target="_blank" rel="noopener">{{ file.original_name }}</a>{{ " (current)" if ag and ag.file_id == file.id }}{{ ", " if not loop.last }}{% endfor %}</p>{% endif %}
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save agreement</button>
+      <a class="btn" href="{{ back }}">Cancel</a></div>
+  </div>
+</form>
+{% endblock %}

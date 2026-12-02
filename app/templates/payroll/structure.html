@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}Salary · {{ emp.full_name }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Salary · {{ emp.full_name }}</h1><p>{{ emp.employee_code }} · {{ emp.designation or "" }}. A revision starts from a date; payslips already issued never change.</p></div>
+  <a class="btn" href="{{ url_for('payroll.index') }}">Back</a></div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>{{ "Revise salary" if history else "Set salary" }}</h2></div><div class="card-body">
+    <form method="post" class="form">{{ empty.hidden_tag() }}
+      <div class="amount-grid">
+        {% for c in comps %}<div class="field"><label for="c-{{ c.code }}">{{ c.name }} <span class="faint small">{{ "earning" if c.kind == "earning" else "deduction" }} / month</span></label>
+          <input id="c-{{ c.code }}" name="c-{{ c.code }}" inputmode="decimal" value="{{ current.get(c.code, '') }}"></div>{% endfor %}
+      </div>
+      <div class="grid grid-2">
+        <div class="field"><label for="effective_from">Applies from</label><input id="effective_from" type="date" name="effective_from" value="{{ today.replace(day=1).isoformat() }}" required></div>
+        <div class="field"><label for="reason">Reason</label><input id="reason" name="reason" placeholder="e.g. Annual revision"></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save salary</button></div>
+    </form></div></section>
+  <section class="card"><div class="card-head"><h2>History</h2></div><div class="card-body"><ul class="timeline">
+    {% for s in history %}<li><strong>From {{ s.effective_from | dmy }}</strong>{% if s.effective_to %} to {{ s.effective_to | dmy }}{% endif %}
+      <div class="small">{% for code, amt in lines[s.id].items() %}{{ code | humanize }} {{ amt | inr(0) }}{{ " · " if not loop.last }}{% endfor %}</div>
+      {% if s.reason %}<div class="small muted">{{ s.reason }}</div>{% endif %}</li>
+    {% else %}<li>No salary set yet.</li>{% endfor %}</ul></div></section>
+</div>
+{% endblock %}

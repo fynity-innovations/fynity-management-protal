@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% block title %}Attendance & working days{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Working days · {{ month.strftime("%B %Y") }}</h1>
+  <p>P present · W work from home · OD on duty · ½ half day · L leave · A absent. <span class="att-pending-key">Dotted</span> = waiting for approval, <s>struck</s> = rejected. Only approved days count.</p></div>
+  <div class="filters">
+    <a class="btn btn-sm" href="{{ url_for('attendance.index', month=prev.strftime('%Y-%m'), **f) }}">‹ {{ prev.strftime("%b") }}</a>
+    <a class="btn btn-sm" href="{{ url_for('attendance.index', month=nxt.strftime('%Y-%m'), **f) }}">{{ nxt.strftime("%b") }} ›</a></div></div>
+{% include "attendance/_tabs.html" %}
+
+<section class="card no-print"><div class="card-body">
+  <details class="filter-panel">{% include "components/_filter_summary.html" %}<form method="get" class="filters">
+    <input type="hidden" name="month" value="{{ month.strftime('%Y-%m') }}">
+    <div class="field"><label for="q">Search</label><input id="q" name="q" value="{{ f.q }}" placeholder="Name or employee ID"></div>
+    <div class="field"><label for="type">Show</label><select id="type" name="type" data-autosubmit><option value="">Everyone</option>
+      {% for v, l in types.items() %}<option value="{{ v }}" {{ "selected" if f.type == v }}>{{ l }}</option>{% endfor %}</select></div>
+    <button class="btn btn-primary" type="submit">Filter</button>
+    <a class="btn" href="{{ url_for('attendance.index', month=month.strftime('%Y-%m')) }}">Clear</a>
+  </form></details></div></section>
+
+<section class="card"><div class="table-wrap"><table class="table reg">
+  <thead><tr><th>Person</th><th class="num" title="Approved working days this month">Days ✓</th><th class="num" title="Waiting for approval">Pending</th>{% for d in range(1, days + 1) %}<th class="{{ 'sun' if weekday(d) == 6 }}">{{ d }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for e in emps %}{% set row = grid.get(e.id, {}) %}{% set t = totals.get(e.id) %}
+    <tr><td><a href="{{ url_for('attendance.person', emp_id=e.id, month=month.strftime('%Y-%m')) }}">{{ e.full_name }}</a><div class="small faint">{{ e.employee_code }} · {{ e.employee_type | humanize }}</div></td>
+      <td class="num"><strong>{{ (t.approved_days if t else 0) | qty }}</strong></td>
+      <td class="num">{% if t and t.pending %}<a class="pill pill-warning" href="{{ url_for('attendance.approvals', emp=e.id) }}">{{ t.pending }}</a>{% else %}—{% endif %}</td>
+      {% for d in range(1, days + 1) %}{% set a = row.get(d) %}
+      <td class="{{ 'sun' if weekday(d) == 6 }}">{% if a %}<span class="att-{{ codes[a.status] }} ap-{{ a.approval_status }}" title="{{ a.status | humanize }} · {{ a.approval_status }}{% if a.work_summary %} — {{ a.work_summary }}{% endif %}">{{ codes[a.status] }}</span>{% endif %}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="{{ days + 3 }}" class="empty">No one matches.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+
+<section class="card"><div class="card-head"><div><h2>Add or edit a working day</h2>
+  <p class="small muted">Your entry counts as approved. If the day already exists, the old values are kept in that person's history.</p></div></div><div class="card-body">
+  <form method="post" action="{{ url_for('attendance.mark') }}" class="form">{{ empty.hidden_tag() }}
+    <div class="grid grid-3">
+      <div class="field req"><label for="employee_id">Person</label><select id="employee_id" name="employee_id">{% for e in emps %}<option value="{{ e.id }}">{{ e.full_name }} ({{ e.employee_code }})</option>{% endfor %}</select></div>
+      <div class="field req"><label for="work_date">Date</label><input id="work_date" type="date" name="work_date" value="{{ today.isoformat() }}" required></div>
+      <div class="field req"><label for="status">Status</label><select id="status" name="status">{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="engagement_id">Workshop / project</label><select id="engagement_id" name="engagement_id"><option value="">—</option>{% for v, l in engagements %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="field span-2"><label for="work_summary">Work done</label><input id="work_summary" name="work_summary" maxlength="500"></div>
+      <div class="field span-all"><label for="note">Reason for the change (kept in history)</label><input id="note" name="note" maxlength="300"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Save day</button></div></form>
+</div></section>
+{% endblock %}

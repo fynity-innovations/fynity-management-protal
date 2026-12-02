@@ -1,0 +1,39 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field, status %}
+{% from "engagements/_macros.html" import rupees %}
+{% block title %}{{ b.bill_ref }}{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>{{ vendor.name }} · {{ rupees(b.total_amount, 2) }}</h1>
+  <p><span class="code">{{ b.bill_ref }}</span>{% if b.vendor_bill_no %} · vendor bill {{ b.vendor_bill_no }}{% endif %} · {{ b.status | humanize }}</p></div>
+  <div class="filters"><a class="btn" href="{{ url_for('expenses.bill_pdf', bill_id=b.id) }}" target="_blank" rel="noopener">Bill voucher PDF</a>
+    {% if b.bill_file_id %}<a class="btn" href="{{ url_for('files.download', file_id=b.bill_file_id) }}" target="_blank" rel="noopener">Vendor's bill</a>{% endif %}
+    <a class="btn" href="{{ url_for('expenses.bills') }}">Back</a></div></div>
+<div class="receipt-summary">
+  <div><span class="small muted">Bill total</span><strong>{{ rupees(b.total_amount, 2) }}</strong></div>
+  <div><span class="small muted">Paid</span><strong class="money-in">{{ rupees(b.total_amount - b.tds_amount - due, 2) }}</strong></div>
+  <div><span class="small muted">Still payable{% if b.tds_amount %} (after TDS {{ b.tds_amount | inr }}){% endif %}</span><strong class="money-pending">{{ rupees(due, 2) }}</strong></div>
+</div>
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Payments</h2></div><div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Expense</th><th>Paid from</th><th class="num">Amount</th></tr></thead>
+    <tbody>{% for x in payments %}
+      <tr class="{{ 'reversed' if x.status == 'cancelled' }}"><td class="small nowrap">{{ x.expense_date | dmy }}</td>
+        <td class="keep"><a href="{{ url_for('expenses.detail', exp_id=x.id) }}" class="code">{{ x.expense_no }}</a></td>
+        <td class="small">{{ "Company account" if x.paid_source == "company_account" else labels.get(x.claim_status) }}</td>
+        <td class="num">{{ rupees(x.amount, 2) }}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">No payments yet.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% if b.status in ("unpaid", "partially_paid") %}
+  <section class="card"><div class="card-head"><h2>Record a payment</h2></div><div class="card-body">
+    <form method="post" class="form" novalidate>{{ pay.hidden_tag() }}
+      <input type="hidden" name="p-description" value="Bill payment"><input type="hidden" name="p-category_id" value="{{ b.category_id }}">
+      <div class="grid grid-2">{{ field(pay.amount) }}{{ field(pay.expense_date) }}{{ field(pay.paid_source) }}
+        {{ field(pay.bank_account_id) }}{{ field(pay.paid_by_user_id) }}{{ field(pay.payment_method) }}{{ field(pay.reference_no) }}</div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Record payment</button></div>
+    </form></div></section>
+  {% endif %}
+</div>
+{% if b.status in ("unpaid",) %}
+<section class="card"><div class="card-body"><form method="post" class="form">{{ cf.hidden_tag() }}<input type="hidden" name="action" value="cancel">
+  {{ field(cf.reason) }}<div class="form-actions"><button class="btn btn-danger" data-confirm="Cancel this bill?">Cancel bill</button></div></form></div></section>
+{% endif %}
+{% endblock %}

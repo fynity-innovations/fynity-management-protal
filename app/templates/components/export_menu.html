@@ -1,0 +1,13 @@
+{# Download menu that keeps the filters on screen: {% from "components/export_menu.html" import export_menu %}{{ export_menu() }} #}
+{% macro export_menu(label="⬇ Download", endpoint=None) -%}
+{%- set q = dict(request.view_args or {}) -%}
+{%- for k, v in request.args.items() if k not in ("export", "page") -%}{%- set _ = q.update({k: v}) -%}{%- endfor -%}
+{%- set ep = endpoint or request.endpoint -%}
+<details class="inline-form tb-pop">
+  <summary class="btn">{{ label }}</summary>
+  <div class="pop menu-pop">
+    <a class="menu-item" href="{{ url_for(ep, export='xlsx', **q) }}">📊 Excel (all details)</a>
+    <a class="menu-item" href="{{ url_for(ep, export='csv', **q) }}">CSV</a>
+  </div>
+</details>
+{%- endmacro %}

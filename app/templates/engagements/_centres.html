@@ -1,0 +1,108 @@
+{# Program centres: budget, received, pending, expenses by type, salaries, trainer cost tracker (included by detail.html). #}
+{% from "engagements/_money_macros.html" import money_strip, split_bar, collect_bar, signed, pct_of %}
+{% set t = money.total %}
+{% macro pct(v) -%}{{ v if v is not none else "—" }}{% if v is not none %}%{% endif %}{%- endmacro %}
+{% set n_centres = money.rows | rejectattr("unassigned") | list | length %}
+
+<section class="card">
+  <div class="card-head">
+    <div><h2>Centres</h2>
+      <p class="small muted">{% if money.has_centres %}{{ n_centres }} centre{{ "s" if n_centres != 1 }} · tag payment phases, expenses and team members with a centre to see its own numbers.
+        {% else %}Runs as a single centre. Add centres if it runs at more than one campus (a centre can start later).{% endif %}</p></div>
+    <div class="filters">
+      <a class="btn btn-sm" href="{{ url_for('expenses.new', engagement_id=eng.id) }}">Add expense</a>
+      <a class="btn btn-primary btn-sm" href="{{ url_for(ep('section_form'), eng_id=eng.id) }}">Add centre</a>
+    </div>
+  </div>
+  <div class="card-body">
+    {{ money_strip(t, ("Utilisation " ~ pct(t.utilization))) }}
+    {{ split_bar(t) }}
+  </div>
+</section>
+
+<section class="card">
+  <div class="card-head"><h2>Centre-wise financial summary</h2></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Centre</th><th class="num">Budget</th><th class="th-recv">Received</th>
+      <th class="num">Trainer</th><th class="num">Salaries</th><th class="num">Fynity</th><th class="num">Other</th>
+      <th class="num">Paid total</th><th class="num">Est. profit</th><th>Used</th></tr></thead>
+    <tbody>
+    {% for r in money.rows %}
+      {% set shared = r.unassigned and money.has_centres and not r.budget %}
+      <tr class="{{ 'muted-row' if r.unassigned and money.has_centres }}">
+        <td class="td-name">{% if r.id %}<a class="row-title" href="{{ url_for(ep('section_form'), eng_id=eng.id, section_id=r.id) }}" title="Edit centre">{{ r.title }}</a>
+          <a class="row-act" href="{{ url_for('expenses.new', engagement_id=eng.id, section_id=r.id) }}" title="Add an expense for this centre">+ expense</a>{% else %}<strong>{{ r.title }}</strong>{% endif %}
+          {% if r.location %}<div class="small muted">{{ r.location }}</div>{% endif %}
+          <div class="small faint nowrap">{% if r.start_date %}{{ r.start_date | dmy }}{% if r.end_date %} – {{ r.end_date | dmy }}{% endif %}{% endif %}
+            {% if not r.unassigned %} · {{ eng_status(r.status) }}{% endif %}</div>
+          {% if r.id and team_by_section.get(r.id) %}<div class="small muted">Team: {{ team_by_section[r.id] | join(", ") }}</div>{% endif %}
+          {% if r.unassigned and money.has_centres %}<div class="small faint">Not split into centres + shared costs</div>{% endif %}</td>
+        <td class="num">{{ rupees(r.budget) if not shared else "—" }}</td>
+        <td class="td-recv">{% if shared %}<span class="small">{{ rupees(r.received) }}</span>{% else %}
+          <div class="recv-line"><span class="money-in">₹ {{ r.received | inr(0) }}</span><span class="small muted">{{ pct_of(r.received, r.budget) }}%</span></div>
+          {{ collect_bar(r.received, r.budget) }}
+          {% if r.pending > 0 %}<div class="small money-pending">₹ {{ r.pending | inr(0) }} pending</div>{% endif %}{% endif %}</td>
+        <td class="num">{{ rupees(r.trainer) }}</td><td class="num">{{ rupees(r.salary) }}</td>
+        <td class="num">{{ rupees(r.fynity) }}</td><td class="num">{{ rupees(r.other) }}</td>
+        <td class="num"><strong>{{ rupees(r.paid) }}</strong></td>
+        <td class="num"><strong>{{ signed(r.profit) if not shared else "—" }}</strong></td>
+        <td class="td-util">{% if r.utilization is not none %}<div class="bar-cell">{{ collect_bar(r.paid, r.budget) }}<span class="small">{{ r.utilization }}%</span></div>{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    {% if money.rows | length > 1 %}
+      <tr class="totals-row"><td>Total</td><td class="num">{{ rupees(t.budget) }}</td>
+        <td><span class="money-in">₹ {{ t.received | inr(0) }}</span> <span class="small muted">{{ pct_of(t.received, t.budget) }}%</span></td>
+        <td class="num">{{ rupees(t.trainer) }}</td><td class="num">{{ rupees(t.salary) }}</td>
+        <td class="num">{{ rupees(t.fynity) }}</td><td class="num">{{ rupees(t.other) }}</td>
+        <td class="num">{{ rupees(t.paid) }}</td><td class="num">{{ signed(t.profit) }}</td>
+        <td class="small">{{ pct(t.utilization) }}</td></tr>
+    {% endif %}
+    </tbody>
+  </table></div>
+</section>
+
+<section class="card">
+  <div class="card-head"><div><h2>Individual trainer cost tracker</h2>
+    <p class="small muted">Salary counts the days they worked at the centre · Planned = monthly salary × their period there</p></div></div>
+  <div class="table-wrap"><table class="table table-compact">
+    <thead><tr><th>Trainer</th><th>Centre</th><th class="num">Salary paid</th><th class="num" title="Payments made to them">Paid to</th>
+      <th class="num" title="Spent by them, claimed back">Claims</th><th class="num">Actual cost</th><th class="num">Planned salary</th><th class="num">Salary due</th>
+      <th class="num">Agreed fee</th><th class="num">Fee due</th></tr></thead>
+    <tbody>
+    {% for p in money.tracker %}
+      <tr><td><a href="{{ url_for('employees.profile', emp_id=p.employee_id) }}">{{ p.name }}</a></td><td class="small">{{ p.centre }}</td>
+        <td class="num">{{ rupees(p.salary) }}</td><td class="num">{{ rupees(p.paid_to) }}</td><td class="num">{{ rupees(p.paid_by) }}</td>
+        <td class="num"><strong>{{ rupees(p.actual) }}</strong></td>
+        <td class="num">{{ rupees(p.planned) if p.planned is not none else "—" }}</td>
+        <td class="num {{ 'money-pending' if p.variance and p.variance > 0 }}">{{ rupees(p.variance) if p.variance is not none else "—" }}</td>
+        <td class="num">{{ rupees(p.fee) if p.fee else "—" }}</td><td class="num {{ 'money-pending' if p.fee_due > 0 }}">{{ rupees(p.fee_due) if p.fee else "—" }}</td></tr>
+    {% else %}
+      <tr><td colspan="10" class="empty">No trainer costs yet. Assign trainers to a centre on the Team tab, then pay salaries through Payroll or record trainer expenses.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Paid expenses by type</h2></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Expense type</th><th class="num">Amount</th><th>Share</th></tr></thead>
+      <tbody>{% for label, amt, share in money.by_type %}
+        <tr><td>{{ label }}</td><td class="num">{{ rupees(amt) }}</td>
+          <td class="td-util"><div class="bar-cell">{{ collect_bar(amt, t.paid) }}<span class="small">{{ share }}%</span></div></td></tr>{% endfor %}
+        <tr class="totals-row"><td>Total</td><td class="num">{{ rupees(t.paid) }}</td><td class="small">100%</td></tr></tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <div class="card-head"><div><h2>Pending payments</h2><p class="small muted">Money still to come in, or still to be paid out.</p></div></div>
+    <div class="table-wrap"><table class="table table-compact">
+      <thead><tr><th>Centre</th><th class="num">From client</th><th class="num">Salary due</th><th class="num">Fees due</th><th class="num" title="Claims to reimburse">Claims</th></tr></thead>
+      <tbody>{% for r in money.rows %}
+        <tr><td>{{ r.title }}</td><td class="num {{ 'money-pending' if r.pending > 0 }}">{{ rupees(r.pending) if (r.budget or not (r.unassigned and money.has_centres)) else "—" }}</td>
+          <td class="num">{{ rupees(r.pending_salary) }}</td><td class="num">{{ rupees(r.fees_due) }}</td><td class="num">{{ rupees(r.pending_claims) }}</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
+    <p class="small muted card-body">Claims are already counted as expenses — the person who paid is waiting to be repaid.</p>
+  </section>
+</div>

@@ -1,0 +1,24 @@
+{% extends "layouts/app.html" %}
+{% block title %}Notifications{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Notifications</h1><p>Approvals, payments, payslips and reminders meant for you.</p></div>
+  <div class="filters">
+    <a class="btn btn-sm {{ 'btn-primary' if show == 'all' }}" href="{{ url_for('notifications.index') }}">All</a>
+    <a class="btn btn-sm {{ 'btn-primary' if show == 'unread' }}" href="{{ url_for('notifications.index', show='unread') }}">Unread</a>
+    <form method="post" action="{{ url_for('notifications.read_all') }}" class="inline">{{ empty.hidden_tag() }}<button class="btn btn-sm">Mark all as read</button></form>
+  </div></div>
+<section class="card"><div class="card-body">
+  <ul class="list-plain notice-list">
+    {% for n in page.items %}
+      <li class="{{ 'unread' if not n.is_read }}"><div>
+        <a href="{{ url_for('notifications.open_', nid=n.id) }}"><strong>{{ n.title }}</strong></a>
+        {% if n.body %}<div class="small muted">{{ n.body }}</div>{% endif %}
+        <div class="small faint">{{ n.created_at | ist }}</div></div></li>
+    {% else %}<li class="empty">You're all caught up ✨</li>{% endfor %}
+  </ul>
+</div>
+{% if page.pages > 1 %}<div class="pager"><span class="small muted">Page {{ page.page }} of {{ page.pages }}</span><span>
+  {% if page.has_prev %}<a class="btn btn-sm" href="{{ url_for('notifications.index', page=page.prev_num, show=show) }}">Newer</a>{% endif %}
+  {% if page.has_next %}<a class="btn btn-sm" href="{{ url_for('notifications.index', page=page.next_num, show=show) }}">Older</a>{% endif %}</span></div>{% endif %}
+</section>
+{% endblock %}

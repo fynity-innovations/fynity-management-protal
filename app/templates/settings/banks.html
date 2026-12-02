@@ -1,0 +1,37 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% block title %}Bank accounts{% endblock %}
+{% block content %}
+{% include "settings/_tabs.html" %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>Bank &amp; cash accounts</h2><p class="small muted">Balance = opening balance + credits − debits from the ledger.</p></div>
+    <a class="btn btn-primary btn-sm" href="{{ url_for('settings.bank_form') }}">Add account</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Account</th><th>Number</th><th>IFSC</th><th class="num">Opening</th><th class="num">Credits</th>
+                 <th class="num">Debits</th><th class="num">Balance</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for b in rows %}
+        <tr>
+          <td><strong>{{ b.name }}</strong>
+              <div class="small muted">{{ b.bank_name or (b.kind | humanize) }}{% if b.branch %} · {{ b.branch }}{% endif %}</div>
+              {% if b.show_on_invoice %}<div>{{ status("upcoming", "Printed on invoices") }}</div>{% endif %}</td>
+          <td class="code">{{ "XXXXXX" ~ b.account_last4 if b.account_last4 else "—" }}</td>
+          <td class="code">{{ b.ifsc or "—" }}</td>
+          <td class="num nowrap">₹ {{ b.opening_balance | inr }}<div class="small faint">{{ b.opening_date | dmy }}</div></td>
+          <td class="num nowrap">₹ {{ b.credits | inr }}</td>
+          <td class="num nowrap">₹ {{ b.debits | inr }}</td>
+          <td class="num nowrap"><strong>₹ {{ b.balance | inr }}</strong></td>
+          <td>{{ status("active" if b.is_active else "deactivated", "Active" if b.is_active else "Inactive") }}</td>
+          <td class="num"><a class="btn btn-sm" href="{{ url_for('settings.bank_form', bank_id=b.id) }}">Edit</a></td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="empty">No bank accounts yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,129 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import status %}
+{% set TONE = {"approved": "approved", "submitted": "pending", "rejected": "rejected"} %}
+{% set APLABEL = {"approved": "Approved", "submitted": "Waiting approval", "rejected": "Rejected"} %}
+{% block title %}Working days & leave{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Working days &amp; leave</h1><p>Submit each working day with what you did — an admin approves it. FY {{ fy }}-{{ (fy + 1) % 100 }}.</p></div></div>
+
+<div class="grid grid-4">
+  <div class="card stat"><div class="label">Approved · {{ month.strftime("%b %Y") }}</div><div class="value">{{ month_sum.approved_days | qty }}</div></div>
+  <div class="card stat"><div class="label">Total working days</div><div class="value">{{ all_sum.approved_days | qty }}</div></div>
+  <div class="card stat"><div class="label">Waiting approval</div><div class="value">{{ all_sum.pending }}</div></div>
+  <div class="card stat"><div class="label">Rejected · corrections open</div><div class="value">{{ all_sum.rejected }} · {{ all_sum.corrections_pending }}</div></div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Submit a working day</h2></div><div class="card-body">
+    <div class="checkin">
+      {% if not todays or not todays.check_in %}
+        <form method="post">{{ empty.hidden_tag() }}<button class="btn" name="action" value="in">Quick check-in for today</button></form>
+      {% elif not todays.check_out %}
+        <span>In at <strong>{{ todays.check_in | ist("%H:%M") }}</strong></span>
+        <form method="post">{{ empty.hidden_tag() }}<button class="btn" name="action" value="out">Check out</button></form>
+      {% else %}
+        <span>{{ todays.check_in | ist("%H:%M") }} – {{ todays.check_out | ist("%H:%M") }} · <strong>{{ (todays.work_minutes // 60) }}h {{ todays.work_minutes % 60 }}m</strong></span>
+      {% endif %}
+    </div>
+    <form method="post" class="form">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="submit_day">
+      <div class="grid grid-2">
+        <div class="field req"><label for="work_date">Date</label><input id="work_date" type="date" name="work_date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}" required></div>
+        <div class="field req"><label for="status">I was</label><select id="status" name="status">{% for v, l in statuses %}<option value="{{ v }}" {{ "selected" if todays and v == todays.status }}>{{ l }}</option>{% endfor %}</select></div>
+        <div class="field span-all"><label for="engagement_id">Workshop / project</label><select id="engagement_id" name="engagement_id"><option value="">— General / office work —</option>
+          {% for eid, code, title in engagements %}<option value="{{ eid }}" {{ "selected" if todays and todays.engagement_id == eid }}>{{ code }} · {{ title }}</option>{% endfor %}</select></div>
+        <div class="field span-all req"><label for="work_summary">What did you work on?</label><textarea id="work_summary" name="work_summary" maxlength="500" rows="3" placeholder="e.g. Took Python Day 2 for CSE-A, 58 students present">{{ todays.work_summary or "" if todays else "" }}</textarea></div>
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Submit for approval</button></div>
+    </form>
+    <p class="small muted">Already approved days can't be changed directly — use “Request correction” in the list below.</p>
+  </div></section>
+
+  <section class="card"><div class="card-head"><h2>Request leave</h2></div><div class="card-body">
+    <form method="post" class="form">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="leave">
+      <div class="grid grid-3">
+        <div class="field"><label for="leave_type_id">Type</label><select id="leave_type_id" name="leave_type_id">{% for t in types %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="start_date">From</label><input id="start_date" type="date" name="start_date" value="{{ today.isoformat() }}" required></div>
+        <div class="field"><label for="end_date">To</label><input id="end_date" type="date" name="end_date" value="{{ today.isoformat() }}" required></div>
+      </div>
+      <div class="field check"><label><input type="checkbox" name="half_day" value="1"> <span>Half day (single date only)</span></label></div>
+      <div class="field"><label for="reason">Reason</label><textarea id="reason" name="reason" maxlength="500"></textarea></div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Request leave</button></div>
+    </form>
+    <h3 class="section-title">Leave balance</h3>
+    <ul class="list-plain">{% for t, remaining, used in balances %}
+      <li>{{ t.name }} — {% if remaining is none %}used {{ used | qty }} day(s){% else %}<strong>{{ remaining | qty }}</strong> left of {{ (remaining + used) | qty }}{% endif %}</li>{% endfor %}</ul>
+  </div></section>
+</div>
+
+<section class="card" id="bulk"><div class="card-head"><div><h2>Mark many days at once · {{ month.strftime("%B %Y") }}</h2>
+  <p class="small muted">Missed a few days or a whole month? Tick the days, choose the status and submit them together. Approved days are locked.</p></div>
+  <div class="filters"><a class="btn btn-sm" href="{{ url_for('me.attendance', month=prev.strftime('%Y-%m'), _anchor='bulk') }}">‹ {{ prev.strftime("%b") }}</a>
+    {% if nxt <= today %}<a class="btn btn-sm" href="{{ url_for('me.attendance', month=nxt.strftime('%Y-%m'), _anchor='bulk') }}">{{ nxt.strftime("%b") }} ›</a>{% endif %}</div></div>
+  {% if month_days %}
+  <form method="post" action="{{ url_for('me.attendance', month=month.strftime('%Y-%m')) }}" class="card-body form" data-check-group>{{ empty.hidden_tag() }}<input type="hidden" name="action" value="submit_many">
+    <div class="filters">
+      <button class="btn btn-sm" type="button" data-check-all>Select all</button>
+      <button class="btn btn-sm" type="button" data-check-weekdays>All except Sundays</button>
+      <button class="btn btn-sm" type="button" data-check-none>Deselect all</button>
+      <span class="small muted" data-check-count>0 selected</span>
+    </div>
+    <div class="day-picker">
+      {% for d in month_days %}{% set r = recorded.get(d) %}{% set locked = r and r.approval_status == "approved" %}
+        <label class="day-box{{ ' sun' if d.weekday() == 6 }}{{ ' locked' if locked }}{{ (' st-' ~ r.approval_status) if r else '' }}" title="{{ (labels.get(r.status) ~ ' · ' ~ r.approval_status) if r else 'Not recorded' }}">
+          <input type="checkbox" name="days" value="{{ d.isoformat() }}" {{ "disabled" if locked }} data-weekday="{{ d.weekday() }}">
+          <span class="dn">{{ d.day }}</span><span class="dw">{{ d.strftime("%a") }}</span>
+          {% if r %}<span class="dm">{{ "✓" if locked else ("…" if r.approval_status == "submitted" else "✗") }}</span>{% endif %}
+        </label>
+      {% endfor %}
+    </div>
+    <div class="grid grid-3">
+      <div class="field req"><label for="bulk_status">Status for the ticked days</label><select id="bulk_status" name="status">{% for v, l in statuses %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="bulk_eng">Workshop / project</label><select id="bulk_eng" name="engagement_id"><option value="">— General / office work —</option>
+        {% for eid, code, title in engagements %}<option value="{{ eid }}">{{ code }} · {{ title }}</option>{% endfor %}</select></div>
+      <div class="field req"><label for="bulk_summary">What did you work on?</label><input id="bulk_summary" name="work_summary" maxlength="500" placeholder="Same note is used for every ticked day"></div>
+    </div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Submit ticked days</button></div>
+  </form>
+  {% else %}<div class="empty">This month hasn't started yet.</div>{% endif %}
+</section>
+
+<section class="card"><div class="card-head"><h2>My working days · {{ month.strftime("%B %Y") }}</h2>
+  <div class="filters"><a class="btn btn-sm" href="{{ url_for('me.attendance', month=prev.strftime('%Y-%m')) }}">‹ {{ prev.strftime("%b") }}</a>
+    <a class="btn btn-sm" href="{{ url_for('me.attendance', month=nxt.strftime('%Y-%m')) }}">{{ nxt.strftime("%b") }} ›</a></div></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Status</th><th>Workshop / project</th><th>Work done</th><th>Approval</th><th class="actions-h"></th></tr></thead>
+    <tbody>{% for a in days %}
+      <tr><td class="nowrap">{{ a.work_date | dmy }}<div class="small faint">{{ a.work_date.strftime("%a") }}</div></td>
+        <td>{{ labels.get(a.status) }}</td><td class="small">{{ a.eng_code or "—" }}</td><td class="small keep">{{ a.work_summary or "—" }}</td>
+        <td>{{ status(TONE.get(a.approval_status), APLABEL.get(a.approval_status)) }}{% if a.review_note %}<div class="small muted">{{ a.review_note }}</div>{% endif %}</td>
+        <td class="num">{% if a.approval_status == "approved" %}
+          <details class="inline-form"><summary class="btn btn-sm">Request correction</summary><div class="dropdown open dropdown-wide">
+            <form method="post" class="form">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="correction"><input type="hidden" name="work_date" value="{{ a.work_date.isoformat() }}">
+              <div class="field"><label for="cs{{ a.id }}">Should be</label><select id="cs{{ a.id }}" name="status">{% for v, l in statuses %}<option value="{{ v }}" {{ "selected" if v == a.status }}>{{ l }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="ce{{ a.id }}">Workshop / project</label><select id="ce{{ a.id }}" name="engagement_id"><option value="">—</option>{% for eid, code, title in engagements %}<option value="{{ eid }}" {{ "selected" if a.engagement_id == eid }}>{{ code }}</option>{% endfor %}</select></div>
+              <div class="field"><label for="cw{{ a.id }}">Work done</label><input id="cw{{ a.id }}" name="work_summary" value="{{ a.work_summary or '' }}" maxlength="500"></div>
+              <div class="field req"><label for="cr{{ a.id }}">Why is a correction needed?</label><input id="cr{{ a.id }}" name="reason" required maxlength="300"></div>
+              <button class="btn btn-sm btn-primary" type="submit">Send request</button></form></div></details>
+        {% else %}<span class="small faint">{{ "Re-submit above to change" if a.approval_status == "rejected" else "" }}</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">Nothing recorded this month.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>My correction requests</h2></div><div class="table-wrap"><table class="table">
+    <thead><tr><th>Date</th><th>Change to</th><th>Status</th></tr></thead>
+    <tbody>{% for c in corrections %}
+      <tr><td class="nowrap">{{ c.work_date | dmy }}</td><td class="small">{{ labels.get(c.requested_status) }}<div class="faint">{{ c.reason }}</div></td>
+        <td>{{ status(c.status) }}{% if c.review_note %}<div class="small muted">{{ c.review_note }}</div>{% endif %}
+          {% if c.status == "pending" %}<form method="post" class="inline">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="cancel_correction"><input type="hidden" name="correction_id" value="{{ c.id }}"><button class="btn btn-sm">Withdraw</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="3" class="empty">No correction requests.</td></tr>{% endfor %}</tbody></table></div></section>
+  <section class="card"><div class="card-head"><h2>My leave requests</h2></div><div class="table-wrap"><table class="table">
+    <thead><tr><th>Dates</th><th>Type</th><th class="num">Days</th><th>Status</th></tr></thead>
+    <tbody>{% for r in leaves %}
+      <tr><td class="small nowrap">{{ r.start_date | dmy }}{% if r.end_date != r.start_date %} – {{ r.end_date | dmy }}{% endif %}</td><td>{{ r.type_name }}</td><td class="num">{{ r.days | qty }}</td>
+        <td>{{ status({"approved": "approved", "rejected": "rejected", "pending": "pending"}.get(r.status, "deactivated"), r.status | capitalize) }}
+          {% if r.status == "pending" %}<form method="post" class="inline">{{ empty.hidden_tag() }}<input type="hidden" name="action" value="withdraw"><input type="hidden" name="request_id" value="{{ r.id }}"><button class="btn btn-sm">Withdraw</button></form>{% endif %}
+          {% if r.review_note %}<div class="small muted">{{ r.review_note }}</div>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="4" class="empty">No leave requested.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>
+{% endblock %}

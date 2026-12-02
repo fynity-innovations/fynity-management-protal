@@ -1,0 +1,15 @@
+{% extends "layouts/auth.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Sign in{% endblock %}
+{% block card %}
+<h1>Welcome back</h1>
+<p class="lead">Sign in to your Fynity account.</p>
+<form method="post" class="form" novalidate>
+  {{ form.hidden_tag() }}
+  {{ field(form.email, autocomplete="username", autofocus=true, placeholder="you@example.com") }}
+  {{ field(form.password, autocomplete="current-password", placeholder="Your password") }}
+  <div class="auth-row"><a href="{{ url_for('auth.forgot_password') }}">Forgot or reset password?</a></div>
+  <button type="submit" class="btn btn-primary btn-block btn-lg">Login</button>
+</form>
+<p class="below small muted">New trainer or employee? You'll receive a registration link by email from the Fynity team.</p>
+{% endblock %}

@@ -1,0 +1,145 @@
+{% extends "layouts/app.html" %}
+{% from "components/meetings.html" import meetings_card %}
+{% from "components/mail_history.html" import mail_history %}
+{% from "invoices/_status.html" import inv_status %}
+{% from "components/ui.html" import field, status %}
+{% block title %}{{ client.name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>{{ client.name }}</h1>
+    <p><span class="code">{{ client.client_code }}</span> · {{ org_labels.get(client.org_type, client.org_type) }}
+       · {{ status("active" if client.is_active else "deactivated", "Active" if client.is_active else "Archived") }}</p>
+  </div>
+  <div class="filters">
+    <a class="btn" href="{{ url_for('clients.form', client_id=client.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('clients.archive', client_id=client.id) }}" class="inline">
+      {{ empty.hidden_tag() }}
+      {% if client.is_active %}
+        <button class="btn btn-danger" data-confirm="Archive {{ client.name }}? It stays on existing records but won't be offered for new ones.">Archive</button>
+      {% else %}<button class="btn">Restore</button>{% endif %}
+    </form>
+  </div>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <div class="card-head"><h2>Details</h2></div>
+    <div class="card-body">
+      <dl class="kv">
+        <dt>Email</dt><dd>{% if client.email %}<a href="mailto:{{ client.email }}">{{ client.email }}</a>{% else %}—{% endif %}</dd>
+        <dt>Phone</dt><dd>{{ client.phone or "—" }}{% if client.alt_phone %} · {{ client.alt_phone }}{% endif %}</dd>
+        <dt>Website</dt><dd>{{ client.website or "—" }}</dd>
+        <dt>Address</dt><dd>{% for part in [client.address_line1, client.address_line2, client.city, client.state, client.pincode] if part %}{{ part }}{{ ", " if not loop.last }}{% else %}—{% endfor %}</dd>
+        <dt>GSTIN</dt><dd class="code">{{ client.gstin or "—" }}</dd>
+        <dt>PAN</dt><dd class="code">{{ client.pan or "—" }}</dd>
+        {% if client.notes %}<dt>Notes</dt><dd>{{ client.notes }}</dd>{% endif %}
+        <dt>Added</dt><dd class="small muted">{{ client.created_at | ist }}</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="card" id="contacts">
+    <div class="card-head"><h2>Contacts</h2>
+      <a class="btn btn-sm btn-primary" href="{{ url_for('clients.contact_form', client_id=client.id) }}">Add contact</a></div>
+    {% if contacts %}
+      <div class="card-body">
+        <ul class="list-plain">
+        {% for c in contacts %}
+          <li>
+            <strong>{{ c.name }}</strong>{% if c.is_primary %} {{ status("upcoming", "Primary") }}{% endif %}
+            <div class="small muted">{{ c.designation or (c.contact_role | humanize) }}</div>
+            <div class="small">{% if c.phone %}{{ c.phone }}{% endif %}{% if c.phone and c.email %} · {% endif %}{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</div>
+            <div class="small"><a href="{{ url_for('clients.contact_form', client_id=client.id, contact_id=c.id) }}">Edit</a></div>
+          </li>
+        {% endfor %}
+        </ul>
+      </div>
+    {% else %}<div class="empty">No contacts yet. Add the principal, placement officer or coordinator.</div>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <div class="card-head"><h2>Projects, workshops, programs &amp; events</h2>
+    <div class="filters">
+      <a class="btn btn-sm" href="{{ url_for('workshops.form', client_id=client.id) }}">New workshop</a>
+      <a class="btn btn-sm" href="{{ url_for('projects.form', client_id=client.id) }}">New project</a>
+    </div></div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Engagement</th><th>Type</th><th>Start</th><th class="num">Contract</th><th class="num">Received</th><th class="num">Pending</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for e in engagements %}
+      <tr><td><a href="{{ url_for(types[e.type] ~ '.detail', eng_id=e.id) }}"><strong>{{ e.title }}</strong></a><div class="small faint code">{{ e.code }}</div></td>
+          <td>{{ e.type | capitalize }}</td><td class="small nowrap">{{ e.start_date | dmy or "—" }}</td>
+          <td class="num nowrap">₹ {{ e.contract_value | inr(0) }}</td><td class="num nowrap money-in">₹ {{ e.cash_received | inr(0) }}</td>
+          <td class="num nowrap">₹ {{ (e.pending if e.pending > 0 else 0) | inr(0) }}</td><td>{{ status(e.status) }}</td></tr>
+    {% else %}
+      <tr><td colspan="7" class="empty">Nothing linked to this client yet.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+</section>
+
+<div class="grid grid-2">
+  <section class="card"><div class="card-head"><h2>Invoices</h2><a class="btn btn-sm" href="{{ url_for('invoices.index', q=client.name) }}">All</a></div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Invoice</th><th>For</th><th class="num">Total</th><th class="num">Balance</th><th>Status</th></tr></thead>
+      <tbody>{% for i in invoices %}
+        <tr class="{{ 'reversed' if i.status == 'cancelled' }}"><td><a class="code" href="{{ url_for('invoices.detail', inv_id=i.id) }}">{{ i.invoice_no or "Draft" }}</a><div class="small faint">{{ i.invoice_date | dmy }}</div></td>
+          <td class="small">{{ i.eng_code or "—" }}{% if i.section_title %} · {{ i.section_title }}{% endif %}</td>
+          <td class="num nowrap">₹ {{ i.total_amount | inr(0) }}</td>
+          <td class="num nowrap">{{ ("₹ " ~ (i.balance_due | inr(0))) if i.status in ("issued", "partially_paid") else "" }}</td>
+          <td>{{ inv_status(i.status, i.is_overdue) }}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">No invoices for this client yet.</td></tr>{% endfor %}</tbody></table></div></section>
+  {{ meetings_card(meetings, url_for('clients.detail', client_id=client.id, _anchor='meetings'), client_id=client.id, engagement_options=eng_options, now=now) }}
+</div>
+
+<div class="grid grid-2">
+  <section class="card" id="interactions">
+    <div class="card-head"><h2>Interactions</h2></div>
+    <div class="card-body">
+      <form method="post" action="{{ url_for('clients.add_interaction', client_id=client.id) }}" class="form">
+        {{ it_form.hidden_tag() }}
+        <div class="grid grid-3">
+          {{ field(it_form.kind) }}
+          {{ field(it_form.occurred_at) }}
+          {{ field(it_form.contact_id) }}
+          {{ field(it_form.engagement_id, cls="span-all") }}
+        </div>
+        {{ field(it_form.summary) }}
+        <div class="form-actions">
+          {{ field(it_form.next_follow_up) }}
+          <button class="btn btn-primary" type="submit">Log interaction</button>
+        </div>
+      </form>
+      {% if interactions %}
+      <ul class="timeline" id="interaction-list">
+        {% for it in interactions %}
+          <li><strong>{{ it.kind | humanize }}</strong>{% if it.contact_id in contact_names %} with {{ contact_names[it.contact_id] }}{% endif %}
+              · <span class="small muted">{{ it.occurred_at | ist }}</span>{% if it.engagement_id in eng_codes %} · <span class="code small">{{ eng_codes[it.engagement_id] }}</span>{% endif %}
+              <div>{{ it.summary }}</div>
+              {% if it.next_follow_up %}<div class="small">{{ status("pending", "Follow up " ~ (it.next_follow_up | dmy)) }}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head"><h2>History</h2></div>
+    <div class="card-body">
+      {% if history %}
+      <ul class="timeline">
+        {% for log in history %}
+          <li>{{ log.actor_name or "System" }} · {{ log.action | humanize | lower }}{% if log.related_refs and log.related_refs.contact %} ({{ log.related_refs.contact }}){% endif %}
+              <div class="small faint">{{ log.occurred_at | ist }}</div>
+              {% if log.new_values and log.action == "update" %}<div class="small muted">Changed: {{ log.new_values.keys() | join(", ") }}</div>{% endif %}</li>
+        {% endfor %}
+      </ul>
+      {% else %}<p class="muted">No history.</p>{% endif %}
+    </div>
+  </section>
+</div>
+{{ mail_history(mails, url_for('mail.compose', client_id=client.id)) }}
+{% endblock %}

@@ -1,0 +1,47 @@
+{# Agreement card used on project/workshop/program/event pages, the employee profile (admin) and My profile (trainer).
+   ag: Agreement or None · docs: [(FileLink, File)] · edit_url: admin edit link (None = read-only view). #}
+{% set AG_LABEL = {"missing": "No agreement yet", "draft": "Draft", "sent": "Sent for signature", "signed": "Signed",
+                   "expired": "Expired", "terminated": "Terminated"} %}
+{% set AG_TONE = {"missing": "warning", "draft": "muted", "sent": "info", "signed": "success", "expired": "danger",
+                  "terminated": "muted"} %}
+
+{% macro agreement_pill(eff, expiring=False) -%}
+<span class="pill pill-{{ AG_TONE.get(eff, 'muted') }}">{{ AG_LABEL.get(eff, eff | humanize) }}</span>
+{%- if expiring %} <span class="pill pill-warning">Expiring soon</span>{% endif %}
+{%- endmacro %}
+
+{% macro agreement_card(ag, eff, docs, edit_url=None, expiring=False, admin=True) %}
+<section class="card">
+  <div class="card-head">
+    <div><h2>Agreement</h2>{% if ag and ag.title %}<p class="small muted">{{ ag.title }}</p>{% endif %}</div>
+    <div class="filters">{{ agreement_pill(eff, expiring) }}
+      {% if edit_url %}<a class="btn btn-sm btn-primary" href="{{ edit_url }}">{{ "Update agreement" if ag else "Add agreement" }}</a>{% endif %}</div>
+  </div>
+  <div class="card-body">
+    {% if ag %}
+      <dl class="kv kv-tight">
+        <dt>Reference no.</dt><dd>{{ ag.agreement_no or "—" }}</dd>
+        <dt>Signed on</dt><dd>{{ ag.signed_on | dmy or "—" }}</dd>
+        <dt>Valid</dt><dd>{% if ag.valid_from or ag.valid_until %}{{ ag.valid_from | dmy or "—" }} → {{ ag.valid_until | dmy or "open-ended" }}{% if ag.valid_from and ag.valid_until %} <span class="muted">({{ duration_label(ag.valid_from, ag.valid_until) }})</span>{% endif %}{% else %}—{% endif %}</dd>
+        <dt>Agreed amount</dt><dd>{{ ("₹ " ~ (ag.amount | inr)) if ag.amount is not none else "—" }}</dd>
+        <dt>Payment terms</dt><dd>{{ ag.payment_terms or "—" }}</dd>
+      </dl>
+      {% if ag.terms %}<h3 class="section-title">Scope &amp; key terms</h3><p class="prewrap">{{ ag.terms }}</p>{% endif %}
+      {% if admin and ag.notes %}<h3 class="section-title">Internal notes</h3><p class="prewrap muted">{{ ag.notes }}</p>{% endif %}
+      <p class="small faint">Last updated {{ ag.updated_at | ist }}</p>
+    {% else %}
+      <p class="muted">{% if edit_url %}No agreement recorded yet. Add the terms and upload the signed copy.{% else %}Your agreement hasn't been added yet. Please contact an administrator.{% endif %}</p>
+    {% endif %}
+  </div>
+  {% if docs %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Signed copy</th><th>Uploaded</th><th></th></tr></thead>
+    <tbody>{% for link, file in docs %}
+      <tr><td><a href="{{ url_for('files.download', file_id=file.id) }}" target="_blank" rel="noopener">{{ file.original_name }}</a></td>
+        <td class="small nowrap">{{ link.created_at | ist }}</td>
+        <td>{% if ag and ag.file_id == file.id %}<span class="pill pill-success">Current</span>{% else %}<span class="small faint">Earlier version</span>{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+{% endmacro %}

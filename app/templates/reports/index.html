@@ -1,0 +1,40 @@
+{% extends "layouts/app.html" %}
+{% block title %}Reports{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Reports</h1><p>View on screen, or download any report as <strong>PDF</strong>, <strong>Excel</strong> or CSV — for everything, one category, or a single project / workshop.</p></div></div>
+
+<section class="card report-quick">
+  <div class="card-head"><div><h2>Quick downloads</h2><p class="small muted">Money &amp; profit for each record active in the chosen period.</p></div></div>
+  <div class="card-body">
+    <form method="get" action="{{ url_for('reports.show', key='portfolio') }}" class="filters">
+      <div class="field"><label for="q-type">Category</label><select id="q-type" name="type">
+        <option value="">Everything</option>{% for v, l in types.items() %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="q-period">Period</label><select id="q-period" name="period">
+        {% for v, l in presets if v != "custom" %}<option value="{{ v }}" {{ "selected" if v == "this_fy" }}>{{ l }}</option>{% endfor %}</select></div>
+      <button class="btn btn-primary" type="submit" name="format" value="pdf">⬇ PDF</button>
+      <button class="btn" type="submit" name="format" value="xlsx">⬇ Excel</button>
+      <button class="btn" type="submit">View</button>
+    </form>
+  </div>
+  <div class="card-body report-one">
+    <form method="get" action="{{ url_for('reports.show', key='engagement') }}" class="filters">
+      <div class="field grow"><label for="q-eng">One project / workshop / program / event — full report</label><select id="q-eng" name="engagement" required>
+        <option value="">— Choose —</option>
+        {% for label, t in [("Projects", "project"), ("Workshops", "workshop"), ("Programs", "program"), ("Events", "event")] %}
+          {% set items = engs | selectattr("type", "equalto", t) | list %}
+          {% if items %}<optgroup label="{{ label }}">{% for g in items %}<option value="{{ g.id }}">{{ g.code }} · {{ g.title[:60] }}</option>{% endfor %}</optgroup>{% endif %}
+        {% endfor %}</select></div>
+      <button class="btn btn-primary" type="submit" name="format" value="pdf">⬇ PDF</button>
+      <button class="btn" type="submit" name="format" value="xlsx">⬇ Excel</button>
+      <button class="btn" type="submit">View</button>
+    </form>
+  </div>
+</section>
+
+{% for group, items in groups.items() %}
+<section class="card"><div class="card-head"><h2>{{ group }}</h2></div><div class="card-body grid grid-3">
+  {% for key, title in items %}<a class="card stat stat-link" href="{{ url_for('reports.show', key=key) }}"><div class="label">{{ group }}</div><div class="value sm">{{ title }}</div>
+    <div class="hint">PDF · Excel · CSV</div></a>{% endfor %}
+</div></section>
+{% endfor %}
+{% endblock %}

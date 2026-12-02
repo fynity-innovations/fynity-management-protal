@@ -1,0 +1,10 @@
+Hello {{ user.full_name.split()[0] }},
+
+{{ title }}
+{% if body %}
+{{ body }}
+{% endif %}
+Open the portal: {{ link }}
+
+— Fynity Management Portal
+(You can change which emails you receive under My account → Notifications.)

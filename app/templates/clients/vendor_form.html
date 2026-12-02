@@ -1,0 +1,27 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}{{ "Edit " ~ vendor.name if vendor else "New vendor" }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>{{ "Edit " ~ vendor.name if vendor else "New vendor" }}</h1></div>
+  <a class="btn" href="{{ url_for('clients.vendors') }}">Back to vendors</a>
+</div>
+<form method="post" class="card" novalidate>
+  {{ form.hidden_tag() }}
+  <div class="card-body form">
+    {% with link_endpoint="clients.vendor_form", link_arg="vendor_id" %}{% include "clients/_dupes.html" %}{% endwith %}
+    <div class="grid grid-3">
+      {{ field(form.name, cls="span-2", autofocus=not vendor) }}
+      {{ field(form.phone) }}
+      {{ field(form.email) }}
+      {{ field(form.gstin) }}
+      {{ field(form.pan) }}
+    </div>
+    {{ field(form.address) }}
+    {{ field(form.notes) }}
+  </div>
+  <div class="card-body form-actions">
+    <button type="submit" class="btn btn-primary">{{ "Save changes" if vendor else "Create vendor" }}</button>
+  </div>
+</form>
+{% endblock %}

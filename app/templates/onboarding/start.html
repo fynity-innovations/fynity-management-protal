@@ -1,0 +1,17 @@
+{% extends "layouts/public.html" %}
+{% from "components/ui.html" import field %}
+{% block title %}Sign up{% endblock %}
+{% block content %}
+<div class="steps"><span class="on">1 · Email</span><span>2 · Verify</span><span>3 · Your details</span><span>4 · Approval</span></div>
+<section class="card reg-start"><div class="card-body form">
+  <h1>Join the <span class="grad-text">Fynity</span> team 👋</h1>
+  <p class="muted">Trainers and employees register here. Start with your email — we'll send a one-time code to confirm it.
+    A Fynity admin reviews your details and assigns your role before your account is activated.</p>
+  <form method="post" class="form" novalidate>
+    {{ form.hidden_tag() }}
+    {{ field(form.email, autocomplete="email", autofocus=true, placeholder="you@example.com") }}
+    <div class="form-actions"><button class="btn btn-primary btn-lg" type="submit">Send code</button></div>
+  </form>
+  <p class="small muted">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+</div></section>
+{% endblock %}

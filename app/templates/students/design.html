@@ -1,0 +1,105 @@
+{% extends "layouts/app.html" %}
+{% block title %}Certificate design · {{ form.title }}{% endblock %}
+{% block head %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/cert-fonts.css') }}">
+  <script src="{{ url_for('static', filename='js/cert-design.js') }}" defer></script>
+{% endblock %}
+{% macro box_fields(p, b, label) %}
+  <div class="field"><label for="{{ p }}_font">Font</label>
+    <select id="{{ p }}_font" name="{{ p }}_font" data-cd="{{ p }}">
+      {% for k, f in fonts.items() %}<option value="{{ k }}" {{ 'selected' if b.font == k }}>{{ f.label }}</option>{% endfor %}
+    </select></div>
+  <div class="cd-row">
+    <div class="field"><label for="{{ p }}_size">Size (pt)</label>
+      <input id="{{ p }}_size" name="{{ p }}_size" type="number" min="4" max="300" step="0.5" value="{{ b.size }}" data-cd="{{ p }}"></div>
+    <div class="field"><label for="{{ p }}_color">Colour</label>
+      <input id="{{ p }}_color" name="{{ p }}_color" type="color" value="{{ b.color }}" data-cd="{{ p }}"></div>
+  </div>
+  <div class="cd-toggles" role="group" aria-label="{{ label }} style">
+    <label><input type="checkbox" name="{{ p }}_bold" {{ 'checked' if b.bold }} data-cd="{{ p }}"> <strong>Bold</strong></label>
+    <label><input type="checkbox" name="{{ p }}_italic" {{ 'checked' if b.italic }} data-cd="{{ p }}"> <em>Italic</em></label>
+    <label><input type="checkbox" name="{{ p }}_upper" {{ 'checked' if b.upper }} data-cd="{{ p }}"> CAPITALS</label>
+  </div>
+  <div class="cd-row">
+    <div class="field"><label for="{{ p }}_align">Align</label>
+      <select id="{{ p }}_align" name="{{ p }}_align" data-cd="{{ p }}">
+        {% for v, l in [("left", "Left"), ("center", "Centre"), ("right", "Right")] %}<option value="{{ v }}" {{ 'selected' if b.align == v }}>{{ l }}</option>{% endfor %}
+      </select></div>
+    <div class="field"><label for="{{ p }}_maxw">Max width (%)</label>
+      <input id="{{ p }}_maxw" type="number" min="5" max="100" step="1" value="{{ (b.max_w * 100) | round | int }}" data-cd="{{ p }}" data-maxw="{{ p }}">
+      <input type="hidden" name="{{ p }}_max_w" value="{{ b.max_w }}"></div>
+  </div>
+  <input type="hidden" name="{{ p }}_x" value="{{ b.x }}"><input type="hidden" name="{{ p }}_y" value="{{ b.y }}">
+  <p class="small muted">Drag the text on the certificate, or select it and use the arrow keys (Shift = bigger steps). Long names shrink to fit the max width.</p>
+{% endmacro %}
+
+{% block content %}
+<div class="page-head">
+  <div><h1>Certificate design</h1><p><a href="{{ url_for('students.form_detail', form_id=form.id) }}">{{ form.title }}</a> · upload your design and place the student's name and certificate ID.</p></div>
+  <div class="form-actions">
+    <a class="btn" href="{{ url_for('students.form_detail', form_id=form.id) }}">Back</a>
+    {% if tpl %}<a class="btn btn-primary" href="{{ url_for('students.send', form_id=form.id) }}">✉ Send certificates</a>{% endif %}
+  </div>
+</div>
+
+{% if not tpl %}
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ empty.hidden_tag() }}<input type="hidden" name="action" value="upload">
+  <div class="card-head"><h2>1 · Upload your certificate design (PDF)</h2></div>
+  <div class="card-body form">
+    <ol class="steps-list small">
+      <li>Design the certificate in Canva, Illustrator, Word … with all the wording, logos and signatures.</li>
+      <li>Leave <strong>empty space for the student's name</strong> and a small space for the <strong>certificate ID</strong>.</li>
+      <li>Download / export it as <strong>PDF</strong> (A4 landscape works well) and upload it here.</li>
+    </ol>
+    <div class="field"><label for="design">Design PDF</label><input id="design" type="file" name="design" accept="application/pdf" required></div>
+    <div class="form-actions"><button class="btn btn-primary" type="submit">Upload design</button></div>
+  </div>
+</form>
+{% else %}
+<form method="post" id="cd-form" class="cd-wrap" data-page-w="{{ tpl.page_w }}" data-page-h="{{ tpl.page_h }}">
+  {{ empty.hidden_tag() }}<input type="hidden" name="action" value="layout">
+  <section class="card">
+    <div class="card-body">
+      <div class="cd-stage" id="cd-stage">
+        <img src="{{ url_for('students.design_preview', form_id=form.id, v=tpl.updated_at.timestamp() | int) }}" alt="Certificate design" id="cd-img">
+        <span class="cd-text" id="cd-name" data-key="name" data-tag="Student name" tabindex="0" role="button" aria-label="Student name position">{{ sample_name }}</span>
+        <span class="cd-text" id="cd-code" data-key="code" data-tag="Certificate ID" tabindex="0" role="button" aria-label="Certificate ID position" data-code="{{ sample_code }}">{{ lay.code.prefix }}{{ sample_code }}</span>
+      </div>
+      <div class="inline-add">
+        <div class="field"><label for="cd-sample">Try a name</label><input id="cd-sample" value="{{ sample_name }}" maxlength="120"></div>
+        <a class="btn" id="cd-sample-pdf" target="_blank" rel="noopener"
+           href="{{ url_for('students.design_sample', form_id=form.id, name=sample_name, code=sample_code) }}"
+           data-base="{{ url_for('students.design_sample', form_id=form.id) }}" data-code="{{ sample_code }}">Open sample PDF</a>
+      </div>
+      <p class="small muted">The sample PDF uses the <strong>saved</strong> layout — press Save first. It is exactly what students receive.</p>
+    </div>
+  </section>
+
+  <aside class="card cd-panel">
+    <div class="card-body">
+      <div class="cd-tabs" role="tablist">
+        <button type="button" class="btn btn-sm is-on" data-tab="name">Student name</button>
+        <button type="button" class="btn btn-sm" data-tab="code">Certificate ID</button>
+      </div>
+      <div data-panel="name">{{ box_fields("name", lay.name, "Name") }}</div>
+      <div data-panel="code" class="cd-hidden">
+        <div class="field check"><label><input type="checkbox" name="show_code" {{ 'checked' if lay.show_code }} data-cd="code" id="show_code"> <span>Print the certificate ID</span></label></div>
+        <div class="field"><label for="code_prefix">Text before the ID</label>
+          <input id="code_prefix" name="code_prefix" value="{{ lay.code.prefix }}" maxlength="60" data-cd="code"></div>
+        {{ box_fields("code", lay.code, "Certificate ID") }}
+      </div>
+      <div class="form-actions"><button class="btn btn-primary" type="submit">Save layout</button></div>
+    </div>
+  </aside>
+</form>
+
+<form method="post" enctype="multipart/form-data" class="card">
+  {{ empty.hidden_tag() }}<input type="hidden" name="action" value="upload">
+  <div class="card-body inline-add">
+    <div class="field"><label for="design">Replace the design (PDF)</label><input id="design" type="file" name="design" accept="application/pdf" required></div>
+    <button class="btn" type="submit" data-confirm="Replace the design? The name and ID positions are kept.">Upload new design</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

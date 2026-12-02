@@ -1,0 +1,107 @@
+{% extends "layouts/base.html" %}
+{% block title %}{{ "Certificate " ~ searched if searched else "Verify certificate" }}{% endblock %}
+{% block body %}
+{% set c = company %}
+{% set site = (c.website if c and c.website else "fynityinnovations.com") %}
+{% set site_url = site if site.startswith("http") else "https://" ~ site %}
+<div class="vf">
+  <div class="vf-glow vf-glow-a" aria-hidden="true"></div><div class="vf-glow vf-glow-b" aria-hidden="true"></div>
+
+  <header class="vf-bar">
+    <a class="vf-brand" href="{{ site_url }}" rel="noopener">
+      <img src="{{ url_for('static', filename='img/fynity-logo.png') }}" alt="Fynity Innovations" class="vf-logo">
+    </a>
+    <span class="vf-sep" aria-hidden="true"></span>
+    <span class="vf-aicte"><img src="{{ url_for('static', filename='img/aicte-logo.png') }}" alt="AICTE"><span>AICTE<br>Approved</span></span>
+    {% if college_logo %}<span class="vf-sep" aria-hidden="true"></span>
+      <img class="vf-college" src="{{ college_logo }}" alt="{{ college.college_name or 'Partner institution' }}">{% endif %}
+    <a class="vf-site" href="{{ site_url }}" rel="noopener">{{ site | replace("https://", "") | replace("http://", "") }} ↗</a>
+  </header>
+
+  <main class="vf-main">
+    {% if cert %}
+      {% set ok = cert.status == "valid" %}
+      <section class="vf-card {{ 'is-valid' if ok else 'is-revoked' }}">
+        <div class="vf-icon" aria-hidden="true">
+          {% if ok %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.6 12.2 2.3 2.3 4.6-4.8"/></svg>
+          {% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m9.5 9.5 5 5m0-5-5 5"/></svg>{% endif %}
+        </div>
+        <h1>{{ "CERTIFICATE VALIDATED" if ok else "CERTIFICATE REVOKED" }}</h1>
+        <p class="vf-sub">{% if ok %}This certificate is recorded in the {{ c.legal_name if c else "Fynity Innovations LLP" }} certificate register.
+          {% else %}This certificate is no longer valid.{% endif %}</p>
+        <dl class="vf-rows">
+          <div><dt>Student name</dt><dd>{{ cert.student_name | upper }}</dd></div>
+          <div><dt>Certificate reference number</dt><dd class="vf-mono">{{ cert.cert_no }}</dd></div>
+          <div><dt>Event name</dt><dd>{{ cert.event_name }}</dd></div>
+          {% if cert.event_start %}<div><dt>Event date</dt><dd>{{ cert.event_start.strftime("%d %b %Y") }}{% if cert.event_end and cert.event_end != cert.event_start %} – {{ cert.event_end.strftime("%d %b %Y") }}{% endif %}</dd></div>{% endif %}
+          {% if cert.department %}<div><dt>Department</dt><dd>{{ cert.department }}</dd></div>{% endif %}
+          {% if college and college.college_name %}<div><dt>Institution</dt><dd>{{ college.college_name }}</dd></div>{% endif %}
+          <div><dt>Certificate type</dt><dd>{{ cert_types.get(cert.cert_type, cert.cert_type | title) }}</dd></div>
+          <div><dt>Issue date</dt><dd>{{ cert.issue_date.strftime("%d %b %Y") }}</dd></div>
+          <div><dt>Verification status</dt><dd class="vf-status">{{ "VALID" if ok else "REVOKED" }}</dd></div>
+        </dl>
+        {% if not ok and cert.revoke_reason %}<p class="vf-note">Reason: {{ cert.revoke_reason }}</p>{% endif %}
+        {% if can_download %}
+        <p class="vf-download"><a class="vf-dl-btn" href="{{ url_for('public.download_cert', cert_no=cert.cert_no) }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+          Download certificate (PDF)</a></p>
+        {% endif %}
+        <p class="vf-issuer">Issued by <strong>{{ c.legal_name if c else "Fynity Innovations LLP" }}</strong></p>
+      </section>
+    {% elif searched %}
+      <section class="vf-card is-missing">
+        <div class="vf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 8.5l5 5m0-5-5 5"/></svg></div>
+        <h1>CERTIFICATE NOT FOUND</h1>
+        <p class="vf-sub">We couldn't find a certificate with the ID <strong class="vf-mono">{{ searched }}</strong>.<br>
+          Check the ID printed on the certificate (for example <span class="vf-mono">FYN-26-2801</span>) and try again.</p>
+      </section>
+    {% else %}
+      <section class="vf-card vf-intro">
+        <div class="vf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4.5 6v5.5c0 4.6 3.1 8.4 7.5 9.5 4.4-1.1 7.5-4.9 7.5-9.5V6z"/><path d="m8.6 12.2 2.3 2.3 4.6-4.8"/></svg></div>
+        <h1>Verify a certificate</h1>
+        <p class="vf-sub">Enter the certificate ID printed on the certificate to confirm it was issued by Fynity Innovations.</p>
+      </section>
+    {% endif %}
+
+    <form class="vf-search" method="get" action="{{ url_for('public.verify') }}" role="search">
+      <label for="vf-id">Certificate ID</label>
+      <div class="vf-search-row">
+        <input id="vf-id" name="id" placeholder="e.g. FYN-26-2801" value="{{ searched or '' }}" autocomplete="off" spellcheck="false" required>
+        <button type="submit">Verify</button>
+      </div>
+    </form>
+  </main>
+
+  <footer class="vf-foot">
+    <div class="vf-foot-card">
+      <div class="vf-foot-brand">
+        <div class="vf-foot-logos">
+          <img src="{{ url_for('static', filename='img/fynity-logo-tagline.png') }}" alt="Fynity Innovations – Innovate Beyond Limits">
+          <img class="vf-foot-aicte" src="{{ url_for('static', filename='img/aicte-logo.png') }}" alt="AICTE">
+        </div>
+        <h2>{{ c.legal_name if c else "Fynity Innovations LLP" }}</h2>
+        <p>Learning &amp; Skilling · Technology Solutions · Products</p>
+      </div>
+      <div class="vf-foot-cols">
+        <div>
+          <h3>Location</h3>
+          {% if c %}<p>{{ [c.address_line1, c.address_line2, c.city, c.state, c.pincode] | select | join(", ") }}</p>{% endif %}
+        </div>
+        <div>
+          <h3>Contact</h3>
+          {% if c and c.email %}<p><a href="mailto:{{ c.email }}">{{ c.email }}</a></p>{% endif %}
+          {% if c and c.phone %}<p>{{ c.phone }}</p>{% endif %}
+        </div>
+        <div>
+          <h3>Navigation</h3>
+          <p><a href="{{ site_url }}" rel="noopener">Home</a> · <a href="{{ url_for('public.verify') }}">Verify certificate</a></p>
+        </div>
+      </div>
+      <div class="vf-foot-bottom">
+        <span>© {{ now_utc.year }} {{ c.legal_name if c else "Fynity Innovations LLP" }}</span>
+        <a class="vf-staff" href="{{ url_for('auth.login') }}">Staff login</a>
+      </div>
+    </div>
+  </footer>
+</div>
+{% endblock %}

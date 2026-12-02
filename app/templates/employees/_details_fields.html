@@ -1,0 +1,121 @@
+{# The full employee-details form, shared by self-registration (mode="self") and the admin add / edit pages
+   (mode="admin"). On self-registration every field is mandatory except those marked "(if any)" and the
+   extra qualification rows. #}
+{% from "components/ui.html" import field, checkbox %}
+
+{% macro rq(f, mode, always=False) -%}
+  {%- set extra = dict(kwargs) -%}{%- set c = extra.pop("cls", "") -%}
+  {{ field(f, cls=(("req " ~ c) if (mode == "self" or always) else c), **extra) }}
+{%- endmacro %}
+
+{% macro sec(num, title, sub=None) -%}
+<div class="reg-head"><span class="reg-num">{{ num }}</span><div><h2>{{ title }}</h2>{% if sub %}<p>{{ sub }}</p>{% endif %}</div></div>
+{%- endmacro %}
+
+{% macro details_sections(form, mode="self", uploaded=(), has_account=False, photo_url=None, start=1, editing=False) %}
+{% set n = namespace(i=start) %}
+
+{% if mode == "admin" and not editing %}
+<section class="card reg-card">
+  {{ sec(n.i, "Role & employment", "Set by the Fynity team. The employee ID is generated automatically when you save.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body grid grid-3">
+    {{ rq(form.employee_type, mode, True) }}{{ field(form.designation) }}{{ field(form.department) }}
+    {{ field(form.employment_type) }}{{ field(form.joining_date) }}{{ field(form.expected_end_date) }}
+    {{ field(form.work_location, cls="span-2") }}
+  </div>
+</section>
+{% endif %}
+
+<section class="card reg-card">
+  {{ sec(n.i, "Personal details", "Write your name exactly as it appears on your Aadhaar card.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body reg-personal">
+    <div class="photo-pick{% if 'photo' in uploaded and mode == 'self' %} has-photo{% endif %}">
+      <div class="photo-frame">
+        <img class="photo-preview" data-photo-preview alt="" {% if photo_url %}src="{{ photo_url }}"{% else %}hidden{% endif %}>
+        <span class="photo-empty" {% if photo_url %}hidden{% endif %}>Photo</span>
+      </div>
+      <div class="field{{ ' req' if mode == 'self' }}{% if form.photo.errors %} has-error{% endif %}">
+        {{ form.photo.label() }}
+        {{ form.photo(accept="image/png,image/jpeg,image/webp", **{"data-photo-input": "1", "data-crop": "1"}) }}
+        <div class="help">{{ "✓ Uploaded — choose a file only to replace it. " if 'photo' in uploaded }}Clear, front-facing JPG / PNG, max 5 MB. This becomes your profile picture.</div>
+      </div>
+    </div>
+    <div class="grid grid-3">
+      {{ rq(form.full_name, mode, True, cls="span-2", autocomplete="name") }}
+      {% if mode == "admin" and not editing %}{{ rq(form.email, mode, True, autocomplete="off") }}{% else %}{{ rq(form.date_of_birth, mode) }}{% endif %}
+      {{ rq(form.phone, mode, True, autocomplete="tel", **{"inputmode": "numeric", "maxlength": "10", "placeholder": "10-digit mobile"}) }}
+      {{ rq(form.alt_phone, mode, **{"inputmode": "numeric", "maxlength": "10", "placeholder": "10-digit mobile"}) }}
+      {% if mode == "admin" and not editing %}{{ rq(form.date_of_birth, mode) }}{% endif %}
+      {{ rq(form.gender, mode) }}{{ rq(form.blood_group, mode) }}
+    </div>
+    <div class="grid grid-2 reg-address">
+      {{ rq(form.current_address, mode, rows=3) }}
+      <div>
+        {{ rq(form.permanent_address, mode, rows=3, **{"data-permanent": "1"}) }}
+        <label class="same-address">{{ form.same_address(**{"data-same-address": "1"}) }} <span>{{ form.same_address.label.text }}</span></label>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="card reg-card">
+  {{ sec(n.i, "Emergency contact", "Someone we can reach if there's an emergency.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body grid grid-3">
+    {{ rq(form.emergency_name, mode) }}{{ rq(form.emergency_relationship, mode) }}
+    {{ rq(form.emergency_phone, mode, **{"inputmode": "numeric", "maxlength": "10", "placeholder": "10-digit mobile"}) }}
+    {{ rq(form.emergency_address, mode, cls="span-all") }}
+  </div>
+</section>
+
+<section class="card reg-card">
+  {{ sec(n.i, "Identity & bank 🔒", "Encrypted as soon as it's saved. Only the last 4 digits are ever shown inside the portal.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body grid grid-3">
+    {{ rq(form.aadhaar, mode, help=("Leave blank to keep the saved number" if editing else "12 digits"), **{"inputmode": "numeric", "autocomplete": "off"}) }}
+    {{ rq(form.pan, mode, help=("Leave blank to keep the saved PAN" if editing else "e.g. ABCDE1234F"), autocomplete="off") }}
+    {{ rq(form.ifsc, mode, help="11 characters, e.g. HDFC0002437") }}
+    {{ rq(form.bank_holder, mode) }}{{ rq(form.bank_name, mode) }}{{ rq(form.bank_branch, mode) }}
+    {{ rq(form.account_no, mode, help=("Saved — leave blank to keep it" if has_account else None), autocomplete="off") }}
+    {{ rq(form.account_no_confirm, mode, autocomplete="off") }}
+  </div>
+</section>
+
+<section class="card reg-card">
+  {{ sec(n.i, "Experience & skills") }}{% set n.i = n.i + 1 %}
+  <div class="card-body grid grid-3">
+    {{ rq(form.previous_role, mode, cls="span-2") }}{{ rq(form.experience_years, mode) }}
+    {{ rq(form.previous_company, mode) }}{{ rq(form.technical_skills, mode, cls="span-2") }}
+    {{ rq(form.soft_skills, mode) }}{{ rq(form.linkedin_url, mode, placeholder="https://linkedin.com/in/…") }}
+    {{ field(form.github_url) }}{{ field(form.portfolio_url, cls="span-all") }}
+  </div>
+</section>
+
+<section class="card reg-card">
+  {{ sec(n.i, "Education", "Your highest qualification first. Add up to two more if you like.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body stack">
+    {% for i in range(3) %}
+      <fieldset class="edu-row{{ ' optional' if i else '' }}">
+        <legend>{{ "Highest qualification" if i == 0 else "Another qualification (optional)" }}</legend>
+        <div class="grid grid-3">
+          {{ field(form["edu%d_degree" % i], cls=("req" if i == 0 and mode == "self" else "")) }}
+          {{ field(form["edu%d_specialization" % i], cls=("req" if i == 0 and mode == "self" else "")) }}
+          {{ field(form["edu%d_college" % i], cls=("req" if i == 0 and mode == "self" else "")) }}
+          {{ field(form["edu%d_university" % i], cls=("req" if i == 0 and mode == "self" else "")) }}
+          {{ field(form["edu%d_year" % i], cls=("req" if i == 0 and mode == "self" else "")) }}
+          <div class="grid grid-2">{{ field(form["edu%d_score" % i], cls=("req" if i == 0 and mode == "self" else "")) }}{{ field(form["edu%d_score_type" % i], cls=("req" if i == 0 and mode == "self" else "")) }}</div>
+        </div>
+      </fieldset>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="card reg-card">
+  {{ sec(n.i, "Documents", "PDF or a clear photo, max 5 MB each.") }}{% set n.i = n.i + 1 %}
+  <div class="card-body grid grid-2 docs-grid">
+    {% for name in ["aadhaar_front", "aadhaar_back", "pan_card", "resume"] %}
+      <div class="doc-slot{{ ' done' if name in uploaded }}">
+        {{ field(form[name], cls=("req" if mode == "self" else ""), help=("✓ Uploaded — choose a file only to replace it" if name in uploaded else "PDF, JPG or PNG")) }}
+      </div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}

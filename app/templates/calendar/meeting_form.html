@@ -1,0 +1,63 @@
+{% extends "layouts/app.html" %}
+{% from "components/ui.html" import avatar %}
+{% block title %}New meeting{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>New meeting</h1><p>Invitees see it on their calendar, get a notification and an email invite they can add to Google / Outlook calendar.</p></div>
+  <a class="btn" href="{{ back }}">Cancel</a>
+</div>
+<form method="post" novalidate>
+  {{ empty.hidden_tag() }}<input type="hidden" name="next" value="{{ back }}">
+  {% if client %}<input type="hidden" name="client_id" value="{{ client.id }}">{% endif %}
+  <div class="builder-grid">
+    <section class="card"><div class="card-body form">
+      <div class="field"><label for="title">Title <span class="req">*</span></label>
+        <input id="title" name="title" value="{{ values.title }}" required maxlength="200" placeholder="e.g. Aarohan weekly review" autofocus></div>
+      <div class="grid grid-2">
+        <div class="field"><label for="starts_at">Starts <span class="req">*</span></label><input id="starts_at" type="datetime-local" name="starts_at" value="{{ values.starts_at }}" required></div>
+        <div class="field"><label for="ends_at">Ends</label><input id="ends_at" type="datetime-local" name="ends_at" value="{{ values.ends_at }}"><div class="help">Leave blank for 1 hour.</div></div>
+      </div>
+      <div class="field"><label for="meeting_url">Meeting link</label><input id="meeting_url" name="meeting_url" value="{{ values.meeting_url }}" placeholder="https://meet.google.com/…  ·  Zoom / Teams link"></div>
+      <div class="field"><label for="location">Location</label><input id="location" name="location" value="{{ values.location }}" maxlength="200" placeholder="Office / campus (if in person)"></div>
+      <div class="field"><label for="notes">Description / agenda</label><textarea id="notes" name="notes" rows="5" maxlength="2000" placeholder="What the meeting is about, things to prepare…">{{ values.notes }}</textarea></div>
+      {% if client %}<p class="small muted">With client: <strong>{{ client.name }}</strong></p>{% endif %}
+    </div></section>
+
+    <aside class="builder-side">
+      <section class="card"><div class="card-head"><div><h2>Who's invited</h2></div></div>
+        <div class="card-body form">
+          <div class="field"><label for="engagement_id">Project / workshop / program / event</label>
+            <select id="engagement_id" name="engagement_id"><option value="">— Not linked —</option>
+              {% for e in engs %}<option value="{{ e.id }}" {{ "selected" if values.engagement_id == e.id | string }}>{{ e.code }} · {{ e.title[:42] }}{% if team_counts.get(e.id) %} ({{ team_counts[e.id] }} people){% endif %}</option>{% endfor %}</select></div>
+          <label class="q-check"><input type="checkbox" name="invite_team" value="y" checked> Invite everyone on its team</label>
+          <div class="field"><label for="pp-search">Add people</label>
+            <input id="pp-search" class="pp-search" type="search" placeholder="Search name…" data-filter-list="#pp-list" autocomplete="off">
+            <div class="people-picks" id="pp-list">
+              <div class="pp-group">Employees &amp; trainers</div>
+              {% for e in staff %}
+                <label class="person-pick person-pick-sm" data-name="{{ e.full_name | lower }}">
+                  <input type="checkbox" name="employee_ids" value="{{ e.id }}" {{ "checked" if e.id | string in picked_emps }}>
+                  {{ avatar(e.full_name) }}
+                  <span class="pp-text"><strong>{{ e.full_name }}</strong><span>{{ e.designation or (e.employee_type | title) }}{% if not e.user_id %} · email only{% endif %}</span></span>
+                  <span class="pp-tick" aria-hidden="true">✓</span>
+                </label>
+              {% else %}<p class="small muted">No employees or trainers yet.</p>{% endfor %}
+              {% if people %}<div class="pp-group">Admins</div>{% endif %}
+              {% for u in people %}
+                <label class="person-pick person-pick-sm" data-name="{{ u.full_name | lower }}">
+                  <input type="checkbox" name="user_ids" value="{{ u.id }}" {{ "checked" if u.id | string in picked }}>
+                  {{ avatar(u.full_name) }}
+                  <span class="pp-text"><strong>{{ u.full_name }}</strong><span>{{ u.designation or "Admin" }}</span></span>
+                  <span class="pp-tick" aria-hidden="true">✓</span>
+                </label>
+              {% endfor %}
+            </div>
+          </div>
+          <label class="q-check"><input type="checkbox" name="send_email" value="y" checked> Email the invite (.ics) to everyone</label>
+        </div>
+        <div class="card-body form-actions"><button class="btn btn-primary" type="submit">📅 Schedule &amp; invite</button></div>
+      </section>
+    </aside>
+  </div>
+</form>
+{% endblock %}
